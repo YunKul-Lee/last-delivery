@@ -2,6 +2,8 @@
 
 브라우저에서 도는 3D 우주 배송 어드벤처 프로토타입. Three.js + Vite + TypeScript.
 
+**▶ 플레이: https://yunkul-lee.github.io/last-delivery/** (main에 푸시하면 자동 배포)
+
 벨라-3 전초기지에 새로 배정된 쿠리어 조종사가 되어, 석 달 전 사라진 전임 조종사 **레아 칸**의 흔적을 행성마다 따라간다. 착륙장에 내려 걷고, 우주선을 타고 날고, 우주 지도로 다른 행성에 워프한다. 이야기 전체 구상은 [docs/story.md](docs/story.md).
 
 ## 지금 할 수 있는 것
