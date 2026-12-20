@@ -35,7 +35,17 @@ export type CombatEvent =
   | { type: 'defeat' }
   | { type: 'shot'; enemy: boolean };
 
+export interface EncounterOpts {
+  /** orbit: 우주선 둘레를 맴돈다(기본). chase: 뒤에서 쫓아온다. */
+  behavior?: 'orbit' | 'chase';
+  /** 지면 위 이 높이 아래로만 움직인다(없으면 DRONE_CEILING). */
+  ceiling?: number;
+  /** 막힌 기둥 밀어내기(world.pushOut). */
+  push?: (x: number, z: number, y: number) => { x: number; z: number };
+}
+
 const prev = new Vector3();
+const back = new Vector3();
 const want = new Vector3();
 const relVel = new Vector3();
 
@@ -59,6 +69,7 @@ export class Encounter {
     private origin: { pos: Vector3; yaw: number },
     private ground: (x: number, z: number) => number,
     private rng: () => number = Math.random,
+    private opts: EncounterOpts = {},
   ) {
     for (let i = 0; i < C.PLAYER_BOLTS + C.ENEMY_BOLTS; i++) {
       this.bolts.push({ pos: new Vector3(), vel: new Vector3(), life: 0, enemy: i >= C.PLAYER_BOLTS, active: false });
@@ -88,27 +99,48 @@ export class Encounter {
     this.spawn();
   }
 
-  update(dt: number, ship: ShipView, firing: boolean): CombatEvent[] {
+  /** holdOff: 적이 쏘지 않고 우주선에서 HUNTER_TRAIL 밖에 머문다(도킹 베이 안). */
+  update(dt: number, ship: ShipView, firing: boolean, holdOff = false): CombatEvent[] {
     if (this.lost) return [];
     const ev: CombatEvent[] = [];
     this.time += dt;
     this.health.update(dt);
 
-    // 드론: 우주선 주위를 맴돌며 따라온다
+    const chase = this.opts.behavior === 'chase';
+    const speed = chase ? C.HUNTER_SPEED : C.DRONE_SPEED;
+    // 드론: 우주선 주위를 맴돌며 따라온다 / 사냥꾼: 뒤 HUNTER_TRAIL에서 쫓아온다
     const turn = new Set(shooters(this.drones, ship.pos));
     for (const d of this.drones) {
       if (!d.alive) continue;
-      d.phase += dt * (0.35 + (d.id % 2) * 0.15) * (d.id % 2 ? 1 : -1);
-      want.set(Math.cos(d.phase) * d.orbit, d.lift, Math.sin(d.phase) * d.orbit).add(ship.pos).sub(d.pos);
+      if (holdOff) {
+        // 지금 방향에서 HUNTER_TRAIL 밖으로 물러서 맴돈다
+        back.subVectors(d.pos, ship.pos).setY(0);
+        if (back.lengthSq() < 1e-6) back.set(0, 0, -1);
+        back.normalize().multiplyScalar(C.HUNTER_TRAIL + 5);
+        want.copy(ship.pos).add(back).setY(ship.pos.y + d.lift).sub(d.pos);
+      } else if (chase) {
+        const fx = Math.sin(ship.yaw), fz = Math.cos(ship.yaw);
+        const side = (d.id - (this.count + 1) / 2) * C.HUNTER_SPREAD;
+        want.set(ship.pos.x - fx * C.HUNTER_TRAIL + fz * side, ship.pos.y + d.lift, ship.pos.z - fz * C.HUNTER_TRAIL - fx * side).sub(d.pos);
+      } else {
+        d.phase += dt * (0.35 + (d.id % 2) * 0.15) * (d.id % 2 ? 1 : -1);
+        want.set(Math.cos(d.phase) * d.orbit, d.lift, Math.sin(d.phase) * d.orbit).add(ship.pos).sub(d.pos);
+      }
+      // 목표점까지 거리에 비례(가까우면 느리게) — 멀면 최고 속도
+      want.multiplyScalar(chase || holdOff ? 1.5 : 1);
       const len = want.length();
-      if (len > C.DRONE_SPEED) want.multiplyScalar(C.DRONE_SPEED / len);
-      d.vel.lerp(want, 1 - Math.exp(-2 * dt));
+      if (len > speed) want.multiplyScalar(speed / len);
+      d.vel.lerp(want, 1 - Math.exp(-(chase ? 3 : 2) * dt));
       d.pos.addScaledVector(d.vel, dt);
+      this.pushOut(d.pos);
       this.clampHeight(d.pos);
 
       d.cooldown -= dt;
-      if (d.cooldown <= 0 && turn.has(d.id) && this.canEnemyFire()) {
-        this.fire(d.pos, want.subVectors(ship.pos, d.pos).normalize().multiplyScalar(C.ENEMY_BOLT_SPEED), true);
+      if (!holdOff && d.cooldown <= 0 && turn.has(d.id) && this.canEnemyFire()) {
+        // 사냥꾼 탄은 쏜 기체의 속도를 물려받는다(뒤에서 쏴도 앞서가는 우주선에 닿게)
+        want.subVectors(ship.pos, d.pos).normalize().multiplyScalar(C.ENEMY_BOLT_SPEED);
+        if (chase) want.add(d.vel);
+        this.fire(d.pos, want, true);
         this.enemyShots.push(this.time);
         d.cooldown = C.ENEMY_FIRE_MIN + this.rng() * (C.ENEMY_FIRE_MAX - C.ENEMY_FIRE_MIN);
         ev.push({ type: 'shot', enemy: true });
@@ -189,16 +221,36 @@ export class Encounter {
   }
 
   private clampHeight(p: Vector3) {
-    p.y = Math.min(C.DRONE_CEILING, Math.max(this.ground(p.x, p.z) + C.DRONE_MIN_CLEAR, p.y));
+    const g = this.ground(p.x, p.z);
+    const top = this.opts.ceiling != null ? g + this.opts.ceiling : C.DRONE_CEILING;
+    p.y = Math.min(top, Math.max(g + Math.min(C.DRONE_MIN_CLEAR, top - g), p.y));
+  }
+
+  private pushOut(p: Vector3) {
+    if (!this.opts.push) return;
+    const o = this.opts.push(p.x, p.z, p.y);
+    p.x = o.x;
+    p.z = o.z;
   }
 
   private spawn() {
     this.drones.length = 0;
     const { pos, yaw } = this.origin;
+    const chase = this.opts.behavior === 'chase';
     for (let i = 0; i < this.count; i++) {
-      const dist = C.SPAWN_MIN + this.rng() * (C.SPAWN_MAX - C.SPAWN_MIN);
-      const a = yaw + (i % 2 ? Math.PI : 0) + (this.rng() - 0.5) * 1.2;
-      const p = new Vector3(pos.x + Math.sin(a) * dist, pos.y + (this.rng() - 0.5) * 20, pos.z + Math.cos(a) * dist);
+      let p: Vector3;
+      if (chase) {
+        // 뒤 HUNTER_TRAIL, 좌우로 흩어져
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const side = (i + 1 - (this.count + 1) / 2) * C.HUNTER_SPREAD * 1.5;
+        const d = C.HUNTER_TRAIL + this.rng() * 20;
+        p = new Vector3(pos.x - fx * d + fz * side, pos.y + (this.rng() - 0.5) * 6, pos.z - fz * d - fx * side);
+      } else {
+        const dist = C.SPAWN_MIN + this.rng() * (C.SPAWN_MAX - C.SPAWN_MIN);
+        const a = yaw + (i % 2 ? Math.PI : 0) + (this.rng() - 0.5) * 1.2;
+        p = new Vector3(pos.x + Math.sin(a) * dist, pos.y + (this.rng() - 0.5) * 20, pos.z + Math.cos(a) * dist);
+      }
+      this.pushOut(p);
       this.clampHeight(p);
       this.drones.push({
         id: i + 1,

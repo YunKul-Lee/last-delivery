@@ -30,6 +30,7 @@ const dir = new THREE.Vector3();
 export class CombatView {
   readonly group = new THREE.Group();
   private drones: THREE.Group[] = [];
+  private hunters: THREE.Group[] = [];
   private geos: THREE.BufferGeometry[] = [];
   private playerBolts: THREE.InstancedMesh;
   private enemyBolts: THREE.InstancedMesh;
@@ -64,6 +65,34 @@ export class CombatView {
       this.group.add(g);
     }
 
+    // 사냥꾼: 길쭉하고 각진 기체, 뒤쪽 주황 엔진
+    const hull = this.geo(new THREE.BoxGeometry(1.5, 0.7, 4.4));
+    const nose = this.geo(new THREE.ConeGeometry(0.75, 2.2, 4));
+    nose.rotateX(Math.PI / 2);
+    nose.rotateZ(Math.PI / 4);
+    nose.scale(1, 0.5, 1);
+    nose.translate(0, 0, 3.3);
+    const wing = this.geo(new THREE.BoxGeometry(2.6, 0.12, 1.6));
+    const engine = this.geo(new THREE.CylinderGeometry(0.32, 0.4, 0.5, 10));
+    engine.rotateX(Math.PI / 2);
+    for (let i = 0; i < MAX_DRONES; i++) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(hull, getMaterial('hunterHull')));
+      g.add(new THREE.Mesh(nose, getMaterial('hunterHull')));
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(wing, getMaterial('hunterHull'));
+        w.position.set(sx * 1.9, 0, -0.9);
+        w.rotation.z = sx * -0.25;
+        g.add(w);
+        const e = new THREE.Mesh(engine, getMaterial('hunterGlow'));
+        e.position.set(sx * 0.45, 0, -2.4);
+        g.add(e);
+      }
+      g.visible = false;
+      this.hunters.push(g);
+      this.group.add(g);
+    }
+
     this.playerBolts = new THREE.InstancedMesh(this.geo(new THREE.BoxGeometry(0.22, 0.22, 3.2)), getMaterial('boltPlayer'), PLAYER_BOLTS);
     this.enemyBolts = new THREE.InstancedMesh(this.geo(new THREE.SphereGeometry(0.55, 10, 8)), getMaterial('boltEnemy'), ENEMY_BOLTS);
     this.debris = new THREE.InstancedMesh(this.geo(new THREE.TetrahedronGeometry(0.5, 0)), getMaterial('burstHot'), BURSTS * PIECES);
@@ -86,15 +115,17 @@ export class CombatView {
   }
 
   /** 시뮬레이션 상태를 메시에 옮긴다(매 프레임). */
-  sync(enc: Encounter, t: number) {
-    this.drones.forEach((g, i) => {
+  sync(enc: Encounter, t: number, craft: 'drone' | 'hunter' = 'drone') {
+    for (const g of craft === 'hunter' ? this.drones : this.hunters) g.visible = false;
+    (craft === 'hunter' ? this.hunters : this.drones).forEach((g, i) => {
       const d = enc.drones[i];
       g.visible = !!d?.alive;
       if (!d?.alive) return;
       g.position.copy(d.pos);
-      g.position.y += Math.sin(t * 2.3 + i) * 0.35;
+      g.position.y += Math.sin(t * 2.3 + i) * (craft === 'hunter' ? 0.15 : 0.35);
       if (d.vel.lengthSq() > 1) g.rotation.y = Math.atan2(d.vel.x, d.vel.z);
-      g.children[1].rotation.y = t * 2.5 * (i % 2 ? 1 : -1);
+      if (craft === 'hunter') g.rotation.z = Math.max(-0.6, Math.min(0.6, -d.vel.x * 0.004 * Math.cos(g.rotation.y) + d.vel.z * 0.004 * Math.sin(g.rotation.y)));
+      else g.children[1].rotation.y = t * 2.5 * (i % 2 ? 1 : -1);
     });
     let pc = 0;
     let ec = 0;
@@ -159,7 +190,7 @@ export class CombatView {
 
   /** 모두 숨긴다(지오메트리는 그대로 두고 다시 쓴다). */
   clear() {
-    for (const g of this.drones) g.visible = false;
+    for (const g of [...this.drones, ...this.hunters]) g.visible = false;
     this.playerBolts.count = this.enemyBolts.count = this.debris.count = 0;
     for (const p of this.pieces) p.life = 0;
     for (const f of this.flashes) f.visible = false;

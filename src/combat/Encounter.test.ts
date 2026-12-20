@@ -127,3 +127,73 @@ test('auto-aim hits an off-axis drone while the ship cruises (drone follows the 
   }
   expect(hits).toBeGreaterThanOrEqual(6);
 });
+
+const chaseOpts = (extra = {}) => ({ behavior: 'chase' as const, ...extra });
+const dist = (a: Vector3, b: Vector3) => a.distanceTo(b);
+
+test('chase spawns hunters behind the ship', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 30, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  expect(e.drones).toHaveLength(3);
+  for (const d of e.drones) expect(d.pos.z).toBeLessThan(-60);
+});
+
+test('hunters follow at about 100 m behind a cruising ship', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 30, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  const s: ShipView = { pos: new Vector3(0, 30, 0), vel: new Vector3(0, 0, 55), yaw: 0 };
+  for (let t = 0; t < 20; t += 1 / 60) {
+    s.pos.addScaledVector(s.vel, 1 / 60);
+    e.update(1 / 60, s, false);
+  }
+  for (const d of e.drones.filter((x) => x.alive)) {
+    expect(dist(d.pos, s.pos)).toBeGreaterThan(70);
+    expect(dist(d.pos, s.pos)).toBeLessThan(140);
+    expect(d.pos.z).toBeLessThan(s.pos.z);
+  }
+});
+
+test('hunters stay under the chase ceiling and are pushed out of towers', () => {
+  const push = (x: number, z: number) => {
+    const dx = x, dz = z + 100, d = Math.hypot(dx, dz);
+    return d >= 10 ? { x, z } : { x: (dx / (d || 1)) * 10, z: -100 + (dz / (d || 1)) * 10 };
+  };
+  const e = new Encounter(3, { pos: new Vector3(0, 80, 0), yaw: 0 }, ground, rngOf(), chaseOpts({ ceiling: 40, push }));
+  const s: ShipView = { pos: new Vector3(0, 80, 0), vel: new Vector3(), yaw: 0 };
+  const check = () => {
+    for (const d of e.drones) {
+      expect(d.pos.y).toBeLessThanOrEqual(40 + 1e-6);
+      expect(Math.hypot(d.pos.x, d.pos.z + 100)).toBeGreaterThanOrEqual(10 - 1e-6);
+    }
+  };
+  check();
+  for (let t = 0; t < 10; t += 1 / 60) {
+    s.pos.x = Math.sin(t) * 30;
+    e.update(1 / 60, s, false);
+    check();
+  }
+});
+
+test('holdOff stops enemy fire and keeps hunters back', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 20, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  const s = ship(20);
+  const shots: CombatEvent[] = [];
+  for (let t = 0; t < 10; t += 1 / 60) {
+    shots.push(...e.update(1 / 60, s, false, true).filter((x) => x.type === 'shot' && x.enemy));
+    for (const d of e.drones) expect(dist(d.pos, s.pos)).toBeGreaterThanOrEqual(90);
+  }
+  expect(shots).toHaveLength(0);
+});
+
+test('chase hunters do shoot when not held off', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 20, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  const s = ship(20);
+  const shots = run(e, s, false, 8).filter((x) => x.type === 'shot' && x.enemy);
+  expect(shots.length).toBeGreaterThan(0);
+});
+
+test('orbit encounters behave as before', () => {
+  const a = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(7));
+  const b = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(7), {});
+  run(a, ship(), false, 2);
+  run(b, ship(), false, 2);
+  a.drones.forEach((d, i) => expect(d.pos.distanceTo(b.drones[i].pos)).toBeLessThan(1e-9));
+});

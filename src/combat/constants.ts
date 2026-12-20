@@ -19,6 +19,12 @@ export const DRONE_CEILING = 400;
 export const SPAWN_MIN = 60;
 export const SPAWN_MAX = 120;
 
+/** 추격(사냥꾼): 우주선 뒤 이만큼 떨어져 따라온다. 크루즈(55)보다 빠르고 부스트(130)보다 느리다. */
+export const HUNTER_TRAIL = 100;
+export const HUNTER_SPEED = 62;
+/** 기체 사이 좌우 간격(m) */
+export const HUNTER_SPREAD = 12;
+
 export const ENEMY_FIRE_MIN = 1.6;
 export const ENEMY_FIRE_MAX = 2.4;
 export const ENEMY_BOLT_SPEED = 35;

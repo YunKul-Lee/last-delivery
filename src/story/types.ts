@@ -61,6 +61,12 @@ export interface EncounterDef {
   /** 착륙장 위 이 고도(m)를 넘으면 시작 */
   startAltitude: number;
   startLine: Line;
+  /** orbit: 맴도는 드론(기본). chase: 뒤에서 쫓아오는 사냥꾼. */
+  behavior?: 'orbit' | 'chase';
+  /** 이 교전 동안 우주선과 적이 넘지 못하는 높이(지면 위 m). */
+  ceiling?: number;
+  /** 적 기체 모양. 기본 drone. */
+  craft?: 'drone' | 'hunter';
 }
 
 /** 이야기 한 덩어리. 무대 행성에 도착했을 때 requires 표식을 다 가지고 있으면 시작한다. */
