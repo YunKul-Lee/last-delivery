@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Space Opera — Prototype</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="location">
+        <div class="loc-name" id="loc-name"></div>
+        <div class="loc-sub" id="loc-sub"></div>
+        <div id="objective" hidden><b id="obj-text"></b><span id="obj-dist"></span></div>
+        <div id="combat-hud" hidden>
+          <div class="bar shield"><span>실드</span><i><b id="bar-shield"></b></i></div>
+          <div class="bar hull"><span>선체</span><i><b id="bar-hull"></b></i></div>
+        </div>
+      </div>
+
+      <div id="lock" hidden><i></i><i></i><i></i><i></i><span id="lock-dist"></span></div>
+      <div id="offscreen"></div>
+
+      <div id="compass">
+        <div id="compass-strip"></div>
+        <div id="compass-needle"></div>
+        <div id="compass-readout">000</div>
+        <div id="compass-target" hidden>◆</div>
+      </div>
+
+      <div id="telemetry">
+        <div class="row"><span>MODE</span><b id="t-mode">EVA</b></div>
+        <div class="row"><span>ALT</span><b id="t-alt">0.0</b><i>m</i></div>
+        <div class="row"><span>SPD</span><b id="t-spd">0.0</b><i>m/s</i></div>
+      </div>
+
+      <div id="prompt" hidden></div>
+      <div id="toast" hidden></div>
+
+      <div id="help">
+        <div><kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기/부스트</div>
+        <div><kbd>Space</kbd> 점프/상승 · <kbd>C</kbd> 하강</div>
+        <div><kbd>F</kbd> 탑승/착륙 · 드래그 시점 · 휠 줌</div>
+        <div><kbd>M</kbd> 우주 지도 · <kbd>Enter</kbd> 무전 넘기기</div>
+      </div>
+    </div>
+
+    <div id="map-ui" hidden>
+      <div id="map-title">항법 지도 <span>· 드래그 회전 · 휠/핀치 확대</span></div>
+      <button id="map-close" aria-label="지도 닫기">✕</button>
+      <div id="map-labels"></div>
+      <div id="map-info">
+        <div id="map-text">
+          <div id="map-name"></div>
+          <div id="map-event"></div>
+          <div id="map-meta"><span id="map-clue"></span><span id="map-dist"></span></div>
+          <div id="map-msg"></div>
+        </div>
+        <button id="map-warp">워프 ▶</button>
+      </div>
+    </div>
+
+    <div id="dialogue" hidden>
+      <div id="dlg-speaker"></div>
+      <div id="dlg-text"></div>
+      <div id="dlg-choices"></div>
+    </div>
+
+    <div id="hit-flash"></div>
+    <div id="defeat" hidden>VX-07 손상 — 재시도</div>
+
+    <div id="screen" hidden></div>
+
+    <div id="touch-ui">
+      <button id="btn-map" class="btn" aria-label="우주 지도">◎</button>
+      <div id="joy"><div id="joy-knob"></div></div>
+      <div id="buttons">
+        <button id="btn-action" class="btn big" hidden>탑승</button>
+        <button id="btn-up" class="btn">▲</button>
+        <button id="btn-down" class="btn">▼</button>
+        <button id="btn-boost" class="btn">≫</button>
+        <button id="btn-fire" class="btn" aria-label="사격">사격</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

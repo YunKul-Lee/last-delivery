@@ -1,0 +1,129 @@
+import { Vector3 } from 'three';
+import { expect, test } from 'vitest';
+import { Encounter, type CombatEvent, type ShipView } from './Encounter';
+
+const ground = () => 0;
+const rngOf = (seed = 1) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+const ship = (y = 50): ShipView => ({ pos: new Vector3(0, y, 0), vel: new Vector3(), yaw: 0 });
+const run = (e: Encounter, s: ShipView, firing: boolean, seconds: number, stop?: (ev: CombatEvent[]) => boolean) => {
+  const all: CombatEvent[] = [];
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    const ev = e.update(1 / 60, s, firing);
+    all.push(...ev);
+    if (stop?.(ev)) break;
+  }
+  return all;
+};
+
+test('spawns drones 60–120 m from the ship, above ground+8', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  expect(e.drones).toHaveLength(4);
+  for (const d of e.drones) {
+    const h = Math.hypot(d.pos.x, d.pos.z);
+    expect(h).toBeGreaterThanOrEqual(60);
+    expect(h).toBeLessThanOrEqual(120);
+    expect(d.pos.y).toBeGreaterThanOrEqual(8);
+    expect(d.hp).toBe(3);
+  }
+});
+
+test('holding fire with a lock kills a drone in front and emits kill', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  e.drones.forEach((d, i) => d.pos.set(0, 50, i === 0 ? 40 : -3000));
+  const ev = run(e, ship(), true, 3, (x) => x.some((v) => v.type === 'kill'));
+  expect(ev.some((v) => v.type === 'kill')).toBe(true);
+  expect(ev.filter((v) => v.type === 'hit').length).toBeLessThanOrEqual(3);
+  expect(e.kills).toBe(1);
+  expect(e.drones[0].alive).toBe(false);
+});
+
+test('enemy bolts damage shield then hull; defeat once, then no more events', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(7));
+  const s = ship();
+  const ev = run(e, s, false, 240, (x) => x.some((v) => v.type === 'defeat'));
+  expect(ev.some((v) => v.type === 'playerHit')).toBe(true);
+  expect(ev.filter((v) => v.type === 'defeat')).toHaveLength(1);
+  expect(e.defeated).toBe(true);
+  expect(e.health.hull).toBe(0);
+  expect(run(e, s, true, 2)).toEqual([]);
+});
+
+test('no more than 2 enemy shots in any 1.6 s window', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(3));
+  const times: number[] = [];
+  let t = 0;
+  for (; t < 30; t += 1 / 60) for (const v of e.update(1 / 60, ship(), false)) if (v.type === 'shot' && v.enemy) times.push(t);
+  expect(times.length).toBeGreaterThan(4);
+  for (let i = 2; i < times.length; i++) expect(times[i] - times[i - 2]).toBeGreaterThanOrEqual(1.6 - 1e-6);
+});
+
+test('drones stay between ground+8 and 400 m even when the ship is at 600 m or near ground', () => {
+  for (const y of [600, 3]) {
+    const e = new Encounter(4, { pos: new Vector3(0, y, 0), yaw: 0 }, ground, rngOf(5));
+    for (let t = 0; t < 20; t += 1 / 60) {
+      e.update(1 / 60, ship(y), false);
+      for (const d of e.drones) {
+        expect(d.pos.y).toBeGreaterThanOrEqual(8 - 1e-6);
+        expect(d.pos.y).toBeLessThanOrEqual(400 + 1e-6);
+      }
+    }
+  }
+});
+
+test('drones follow the ship when it flies away', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(2));
+  const s = ship();
+  for (let t = 0; t < 30; t += 1 / 60) {
+    s.pos.z += 40 / 60;
+    e.update(1 / 60, s, false);
+  }
+  for (const d of e.drones) expect(d.pos.distanceTo(s.pos)).toBeLessThan(150);
+});
+
+test('reset restores health, drones and clears bolts', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf(7));
+  run(e, ship(), true, 240, (x) => x.some((v) => v.type === 'defeat'));
+  e.reset();
+  expect(e.defeated).toBe(false);
+  expect([e.health.shield, e.health.hull]).toEqual([100, 100]);
+  expect(e.drones.every((d) => d.alive && d.hp === 3)).toBe(true);
+  expect(e.bolts.some((b) => b.active)).toBe(false);
+  expect(e.kills).toBe(0);
+});
+
+test('done when all drones are killed', () => {
+  const e = new Encounter(2, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  expect(e.done).toBe(false);
+  for (const d of e.drones) d.alive = false;
+  expect(e.done).toBe(true);
+});
+
+test('bolts expire', () => {
+  const e = new Encounter(1, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  e.drones[0].pos.set(0, 50, -3000);
+  run(e, ship(), true, 0.5);
+  expect(e.bolts.some((b) => b.active && !b.enemy)).toBe(true);
+  run(e, ship(), false, 3);
+  expect(e.bolts.some((b) => b.active && !b.enemy)).toBe(false);
+});
+
+test('auto-aim hits an off-axis drone while the ship cruises (drone follows the ship)', () => {
+  const e = new Encounter(1, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  const s: ShipView = { pos: new Vector3(0, 50, 0), vel: new Vector3(0, 0, 55), yaw: 0 };
+  const offset = new Vector3(Math.sin(0.4) * 100, 0, Math.cos(0.4) * 100);
+  const d = e.drones[0];
+  d.hp = 1000;
+  let hits = 0;
+  for (let t = 0; t < 2; t += 1 / 60) {
+    s.pos.addScaledVector(s.vel, 1 / 60);
+    d.pos.copy(s.pos).add(offset);
+    d.vel.copy(s.vel);
+    for (const v of e.update(1 / 60, s, true)) if (v.type === 'hit') hits++;
+    d.pos.copy(s.pos).add(offset);
+    d.vel.copy(s.vel);
+  }
+  expect(hits).toBeGreaterThanOrEqual(6);
+});

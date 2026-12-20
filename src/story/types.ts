@@ -1,0 +1,105 @@
+/** 시나리오 데이터 형식. three·DOM과 무관한 순수 타입. */
+export interface Line {
+  speaker: string;
+  text: string;
+  /** 고르면 flag가 표식으로 남는다(lean:<결말>:<행성>는 행성당 하나). */
+  choices?: { label: string; reply: string; flag?: string }[];
+  /** 이 표식이 있을 때만 나오는 줄 */
+  ifFlag?: string;
+}
+
+export type PropKind = 'crate' | 'dropzone' | 'terminal' | 'relay' | 'npc';
+
+export interface PointDef {
+  id: string;
+  planet: string;
+  x: number;
+  z: number;
+  radius: number;
+  prompt: string;
+  prop: PropKind;
+  /** 상호작용했을 때 띄울 알림(선택). */
+  doneText?: string;
+  /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
+  fixture?: boolean;
+  /** npc 모습. 없으면 유나. */
+  look?: 'yuna' | 'miner' | 'scientist';
+  /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */
+  revealAt?: number;
+}
+
+export type Condition =
+  | { kind: 'reach'; point: string }
+  | { kind: 'interact'; point: string }
+  | { kind: 'carry'; from: string; to: string; count: number }
+  | { kind: 'landNear'; point: string }
+  | { kind: 'landOnPad'; planet: string }
+  | { kind: 'defeat'; encounter: string; count: number };
+
+export type ObjectiveStep = { id: string; kind: 'objective'; text: string; planet: string; condition: Condition };
+
+export type Step =
+  | { id: string; kind: 'say'; lines: Line[] }
+  | ObjectiveStep
+  | { id: string; kind: 'clue'; clue: string }
+  | { id: string; kind: 'flag'; flag: string }
+  | { id: string; kind: 'end' };
+
+export interface ClueDef {
+  id: string;
+  name: string;
+  description: string;
+  /** 이 단서가 속한 행성(지도 정보 띠에 표시). 얻는 장소와 다를 수 있다. */
+  planet: string;
+}
+
+/** 비행 교전 하나. 전투 수치는 src/combat/constants.ts에 있다. */
+export interface EncounterDef {
+  id: string;
+  planet: string;
+  drones: number;
+  /** 착륙장 위 이 고도(m)를 넘으면 시작 */
+  startAltitude: number;
+  startLine: Line;
+}
+
+/** 이야기 한 덩어리. 무대 행성에 도착했을 때 requires 표식을 다 가지고 있으면 시작한다. */
+export interface Arc {
+  id: string;
+  planet: string;
+  requires: string[];
+  steps: Step[];
+}
+
+export interface Scenario {
+  arcs: Arc[];
+  points: PointDef[];
+  clues: ClueDef[];
+  encounters: EncounterDef[];
+}
+
+export type GameEvent =
+  | { type: 'dialogueDone' }
+  | { type: 'reached'; point: string }
+  | { type: 'interacted'; point: string }
+  | { type: 'landed'; planet: string; x: number; z: number }
+  | { type: 'destroyed'; encounter: string };
+
+export type RunnerOutput =
+  | { type: 'say'; lines: Line[] }
+  | { type: 'objective'; step: ObjectiveStep }
+  | { type: 'clue'; clue: ClueDef }
+  | { type: 'radio'; line: Line }
+  | { type: 'save' }
+  | { type: 'end'; arc: string };
+
+export interface SaveState {
+  version: 3;
+  /** 진행 중인 아크. 없으면 null. */
+  arc: string | null;
+  /** 그 아크 안의 지금 단계 id */
+  stepId: string | null;
+  clues: string[];
+  flags: string[];
+  planet: string;
+}

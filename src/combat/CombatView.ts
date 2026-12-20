@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { getMaterial } from '../assets/materials';
+import { ENEMY_BOLTS, PLAYER_BOLTS } from './constants';
+import type { Encounter } from './Encounter';
+
+const MAX_DRONES = 8;
+const BURSTS = 6;
+const PIECES = 14;
+const BURST_LIFE = 1.1;
+
+interface Piece {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  spin: THREE.Vector3;
+  rot: THREE.Euler;
+  life: number;
+  size: number;
+}
+
+const m4 = new THREE.Matrix4();
+const q = new THREE.Quaternion();
+const s3 = new THREE.Vector3();
+const fwd = new THREE.Vector3(0, 0, 1);
+const dir = new THREE.Vector3();
+
+/**
+ * 교전의 3D 표현. 드론 메시는 최대 8개를 한 번 만들어 보였다 숨기고,
+ * 탄은 InstancedMesh(아군 48·적 16), 폭발 파편은 InstancedMesh 하나로 그린다.
+ */
+export class CombatView {
+  readonly group = new THREE.Group();
+  private drones: THREE.Group[] = [];
+  private geos: THREE.BufferGeometry[] = [];
+  private playerBolts: THREE.InstancedMesh;
+  private enemyBolts: THREE.InstancedMesh;
+  private debris: THREE.InstancedMesh;
+  private pieces: Piece[] = [];
+  private flashes: THREE.Mesh[] = [];
+  private nextPiece = 0;
+
+  constructor() {
+    this.group.name = 'combat';
+    const body = this.geo(new THREE.OctahedronGeometry(1.3, 0));
+    body.scale(1.2, 0.6, 1.2);
+    const ring = this.geo(new THREE.TorusGeometry(1.6, 0.16, 6, 20));
+    ring.rotateX(Math.PI / 2);
+    const eye = this.geo(new THREE.SphereGeometry(0.42, 12, 8));
+    const fin = this.geo(new THREE.BoxGeometry(0.2, 0.5, 1.4));
+    for (let i = 0; i < MAX_DRONES; i++) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(body, getMaterial('droneHull')));
+      g.add(new THREE.Mesh(ring, getMaterial('droneHull')));
+      const e = new THREE.Mesh(eye, getMaterial('droneEye'));
+      e.position.set(0, 0, 1.25);
+      g.add(e);
+      for (const sx of [-1, 1]) {
+        const f = new THREE.Mesh(fin, getMaterial('droneEye'));
+        f.position.set(sx * 1.75, 0, -0.2);
+        f.scale.set(1, 0.4, 1);
+        g.add(f);
+      }
+      g.visible = false;
+      this.drones.push(g);
+      this.group.add(g);
+    }
+
+    this.playerBolts = new THREE.InstancedMesh(this.geo(new THREE.BoxGeometry(0.22, 0.22, 3.2)), getMaterial('boltPlayer'), PLAYER_BOLTS);
+    this.enemyBolts = new THREE.InstancedMesh(this.geo(new THREE.SphereGeometry(0.55, 10, 8)), getMaterial('boltEnemy'), ENEMY_BOLTS);
+    this.debris = new THREE.InstancedMesh(this.geo(new THREE.TetrahedronGeometry(0.5, 0)), getMaterial('burstHot'), BURSTS * PIECES);
+    for (const im of [this.playerBolts, this.enemyBolts, this.debris]) {
+      im.count = 0;
+      im.frustumCulled = false;
+      this.group.add(im);
+    }
+    for (let i = 0; i < BURSTS * PIECES; i++) {
+      this.pieces.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Vector3(), rot: new THREE.Euler(), life: 0, size: 1 });
+    }
+    const flashGeo = this.geo(new THREE.SphereGeometry(1, 16, 12));
+    for (let i = 0; i < BURSTS; i++) {
+      const f = new THREE.Mesh(flashGeo, new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      f.visible = false;
+      f.userData.life = 0;
+      this.flashes.push(f);
+      this.group.add(f);
+    }
+  }
+
+  /** 시뮬레이션 상태를 메시에 옮긴다(매 프레임). */
+  sync(enc: Encounter, t: number) {
+    this.drones.forEach((g, i) => {
+      const d = enc.drones[i];
+      g.visible = !!d?.alive;
+      if (!d?.alive) return;
+      g.position.copy(d.pos);
+      g.position.y += Math.sin(t * 2.3 + i) * 0.35;
+      if (d.vel.lengthSq() > 1) g.rotation.y = Math.atan2(d.vel.x, d.vel.z);
+      g.children[1].rotation.y = t * 2.5 * (i % 2 ? 1 : -1);
+    });
+    let pc = 0;
+    let ec = 0;
+    for (const b of enc.bolts) {
+      if (!b.active) continue;
+      dir.copy(b.vel).normalize();
+      q.setFromUnitVectors(fwd, dir);
+      m4.compose(b.pos, q, s3.set(1, 1, 1));
+      if (b.enemy) this.enemyBolts.setMatrixAt(ec++, m4);
+      else this.playerBolts.setMatrixAt(pc++, m4);
+    }
+    this.playerBolts.count = pc;
+    this.enemyBolts.count = ec;
+    this.playerBolts.instanceMatrix.needsUpdate = true;
+    this.enemyBolts.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 폭발(격추는 big, 명중은 작게). */
+  burst(at: THREE.Vector3, big = false) {
+    const n = big ? PIECES : 4;
+    for (let i = 0; i < n; i++) {
+      const p = this.pieces[this.nextPiece];
+      this.nextPiece = (this.nextPiece + 1) % this.pieces.length;
+      p.pos.copy(at);
+      p.vel.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar((big ? 14 : 7) * (0.5 + Math.random()));
+      p.spin.set(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+      p.life = BURST_LIFE * (big ? 1 : 0.5);
+      p.size = big ? 0.6 + Math.random() * 0.9 : 0.35;
+    }
+    if (big) {
+      const f = this.flashes.find((x) => !x.visible) ?? this.flashes[0];
+      f.visible = true;
+      f.position.copy(at);
+      f.userData.life = 0.45;
+    }
+  }
+
+  update(dt: number) {
+    let n = 0;
+    for (const p of this.pieces) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      p.vel.y -= 9 * dt;
+      p.pos.addScaledVector(p.vel, dt);
+      p.rot.x += p.spin.x * dt;
+      p.rot.y += p.spin.y * dt;
+      const k = Math.max(0, p.life / BURST_LIFE);
+      m4.compose(p.pos, q.setFromEuler(p.rot), s3.setScalar(p.size * (0.3 + k)));
+      this.debris.setMatrixAt(n++, m4);
+    }
+    this.debris.count = n;
+    this.debris.instanceMatrix.needsUpdate = true;
+    for (const f of this.flashes) {
+      if (!f.visible) continue;
+      f.userData.life -= dt;
+      const k = Math.max(0, f.userData.life / 0.45);
+      f.scale.setScalar(2 + (1 - k) * 6);
+      (f.material as THREE.MeshBasicMaterial).opacity = k * 0.9;
+      if (f.userData.life <= 0) f.visible = false;
+    }
+  }
+
+  /** 모두 숨긴다(지오메트리는 그대로 두고 다시 쓴다). */
+  clear() {
+    for (const g of this.drones) g.visible = false;
+    this.playerBolts.count = this.enemyBolts.count = this.debris.count = 0;
+    for (const p of this.pieces) p.life = 0;
+    for (const f of this.flashes) f.visible = false;
+  }
+
+  dispose() {
+    for (const g of this.geos) g.dispose();
+    for (const im of [this.playerBolts, this.enemyBolts, this.debris]) im.dispose();
+    for (const f of this.flashes) (f.material as THREE.Material).dispose();
+    this.group.removeFromParent();
+  }
+
+  private geo<T extends THREE.BufferGeometry>(g: T): T {
+    this.geos.push(g);
+    return g;
+  }
+}

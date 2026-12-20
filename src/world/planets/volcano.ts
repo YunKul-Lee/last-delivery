@@ -1,0 +1,67 @@
+import { lava } from '../extras/lava';
+import type { PlanetDef } from './types';
+
+/**
+ * 3. 화산 행성 — 용암, 검은 하늘. 이그니스 "채굴 노동자 파업" 무대.
+ * 용암 줄기 하나가 착륙장 남쪽을 동서로 가로지르고(서쪽에 걸어서 건널 틈), 북동쪽에 짧은 줄기, 웅덩이 셋.
+ */
+export const volcano: PlanetDef = {
+  id: 'volcano',
+  name: '이그니스 채굴장',
+  subtitle: '착륙장 C · 지표 온도 412°C',
+  sky: { top: 0x050101, horizon: 0xb4441e, sunColor: 0xff9a60, sunDir: [0.3, 0.16, 0.9], starOpacity: 0.35 },
+  fog: { color: 0x3a1a12, near: 60, far: 480 },
+  light: {
+    sunColor: 0xffa070, sunIntensity: 1.5,
+    hemiSky: 0x5a3028, hemiGround: 0xff6a20, hemiIntensity: 0.5,
+    envIntensity: 0.8, envFloor: 0x401810,
+  },
+  terrain: { hillAmp: 0.9, hillFreq: 1.1, ridgeHeight: 60, flatRadius: 30, seed: 9 },
+  groundMaterial: 'groundBasalt',
+  rockMaterial: 'rockBasalt',
+  rockCount: 260,
+  skyBodies: [{ dir: [-0.6, 0.3, -0.7], radius: 140, color: 0x6a5048, emissive: 0x200800, roll: 0.3 }],
+  facilities: [
+    { kind: 'hangar', x: -4, z: -62, rot: 0.1 },
+    { kind: 'tower', x: -24, z: 10 },
+    { kind: 'antenna', x: -20, z: 18 },
+    { kind: 'tanks', x: 26, z: -10 },
+    { kind: 'tanks', x: 29.5, z: -14 },
+    { kind: 'containers', x: 27, z: 25, rot: 0.4, size: 2, variant: 2 },
+    { kind: 'floodlights', x: 0, z: 0 },
+  ],
+  spawn: { player: [8, -8, Math.PI * 0.8], ship: [0, 0, -Math.PI * 0.3] },
+  hazards: [
+    { x: -80, z: -36, r: 5 },
+    { x: -73, z: -36, r: 5 },
+    { x: -66, z: -36, r: 5 },
+    { x: -59, z: -36, r: 5 },
+    { x: -52, z: -36, r: 5 },
+    { x: -45, z: -36, r: 5 },
+    { x: -38, z: -36, r: 5 },
+    { x: -8, z: -36, r: 5 },
+    { x: -1, z: -36, r: 5 },
+    { x: 6, z: -36, r: 5 },
+    { x: 13, z: -36, r: 5 },
+    { x: 20, z: -36, r: 5 },
+    { x: 27, z: -36, r: 5 },
+    { x: 34, z: -36, r: 5 },
+    { x: 41, z: -36, r: 5 },
+    { x: 48, z: -36, r: 5 },
+    { x: 55, z: -36, r: 5 },
+    { x: 62, z: -36, r: 5 },
+    { x: 69, z: -36, r: 5 },
+    { x: 100, z: -12, r: 4.5 },
+    { x: 107, z: -19, r: 4.5 },
+    { x: 114, z: -26, r: 4.5 },
+    { x: 121, z: -33, r: 4.5 },
+    { x: 128, z: -40, r: 4.5 },
+    { x: 135, z: -47, r: 4.5 },
+    { x: 142, z: -54, r: 4.5 },
+    { x: 149, z: -61, r: 4.5 },
+    { x: -75, z: 45, r: 10 },
+    { x: 62, z: 72, r: 8 },
+    { x: 190, z: 112, r: 12 },
+  ],
+  extras: lava,
+};

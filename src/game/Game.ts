@@ -1,0 +1,689 @@
+import * as THREE from 'three';
+import { CombatView } from '../combat/CombatView';
+import { Encounter } from '../combat/Encounter';
+import { FollowCamera } from '../core/FollowCamera';
+import { Renderer } from '../core/Renderer';
+import { Player } from '../entities/Player';
+import { Ship } from '../entities/Ship';
+import { Input } from '../input/Input';
+import { entryStatus, MAP_ENTRIES } from '../map/catalog';
+import { AutoOpen, warpDecision, type WarpContext } from '../map/rules';
+import { StarMap } from '../map/StarMap';
+import { WarpTunnel } from '../map/WarpTunnel';
+import { CHAPTER1_V1_STEP_IDS } from '../story/chapter1';
+import { revealState, shownPoints } from '../story/points';
+import { STORY } from '../story/story';
+import { ScenarioRunner } from '../story/runner';
+import { clearSave, loadSave, writeSave, type KV } from '../story/save';
+import { StoryProps } from '../story/StoryProps';
+import type { EncounterDef, GameEvent, PointDef, RunnerOutput, SaveState } from '../story/types';
+import { CombatHud } from '../ui/CombatHud';
+import { Dialogue } from '../ui/Dialogue';
+import { Hud } from '../ui/Hud';
+import { Screens } from '../ui/Screens';
+import { PlanetScene } from '../world/PlanetScene';
+import { getPlanet, PLANETS, resolvePlanetId } from '../world/planets';
+import { vela3 } from '../world/planets/vela3';
+import { PAD_TOP, type Collider } from '../world/terrain';
+import { world } from '../world/world';
+
+type Mode = 'foot' | 'ship';
+type Screen = 'title' | 'planet' | 'map' | 'warp';
+const BOARD_RANGE = 7;
+const WARP_SECONDS = 3;
+const ARRIVAL_HEIGHT = 120;
+/** 1장을 마친 뒤 목표 줄에 계속 띄우는 안내 */
+const NO_STORY_TEXT = '다음 이야기는 준비 중';
+/** 패배 연출(어두워짐) 시간 */
+const DEFEAT_SECONDS = 1.8;
+const SHAKE_SECONDS = 0.25;
+const SHAKE_AMP = 0.25;
+
+/** localStorage가 막힌 환경(사생활 보호 모드 등)에서도 죽지 않는 저장소. */
+const storage: KV = {
+  getItem: (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch (err) {
+      console.warn('[save] write failed', err);
+    }
+  },
+  removeItem: (k) => {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* 무시 */
+    }
+  },
+};
+
+/** 받침이 있으면 '으로', 없거나 ㄹ이면 '로'. */
+function toward(name: string) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  const jong = code >= 0 && code < 11172 ? code % 28 : 0;
+  return `${name}${jong === 0 || jong === 8 ? '로' : '으로'}`;
+}
+
+interface Combat {
+  enc: Encounter;
+  def: EncounterDef;
+  origin: { x: number; y: number; z: number; yaw: number };
+  /** > 0: 패배 연출 중(남은 초) */
+  defeat: number;
+}
+
+interface PendingWarp {
+  target: string;
+  /** wait: 자동 이륙이 끝나길 기다림, tunnel: 터널 화면 */
+  phase: 'wait' | 'tunnel';
+  elapsed: number;
+  frames: number;
+  loaded: boolean;
+}
+
+/** 장면·엔티티·입력·HUD를 묶고 "도보 ↔ 비행" 상태를 관리한다. */
+export class Game {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 4000);
+  readonly renderer: Renderer;
+  readonly input: Input;
+  readonly hud = new Hud();
+  planet!: PlanetScene;
+  readonly player = new Player();
+  readonly ship = new Ship();
+  readonly cam = new FollowCamera(this.camera);
+
+  mode: Mode = 'foot';
+  screen: Screen = 'title';
+  readonly map: StarMap;
+  private tunnel: WarpTunnel | null = null;
+  private autoOpen = new AutoOpen();
+  private pendingWarp: PendingWarp | null = null;
+  private builtIds = new Set(PLANETS.map((p) => p.id));
+  private clock = new THREE.Clock();
+  private shipCollider: Collider = { x: 0, z: 0, r: 4.2 };
+  private focus = new THREE.Vector3();
+  // ── 시나리오
+  runner: ScenarioRunner | null = null;
+  readonly dialogue = new Dialogue();
+  readonly props = new StoryProps();
+  private insidePoints = new Set<string>();
+  /** 한 번 드러난 숨은 지점(세션 동안 유지). */
+  private revealed = new Set<string>();
+  /** 1장이 지도·워프 화면 중에 끝나면 행성 화면으로 돌아온 뒤 끝 화면을 띄운다. */
+  private pendingEnd = false;
+  // ── 비행 전투
+  readonly combatView = new CombatView();
+  readonly combatHud = new CombatHud();
+  combat: Combat | null = null;
+  private shake = 0;
+  private ndc = new THREE.Vector3();
+
+  constructor(container: HTMLElement) {
+    this.renderer = new Renderer(container, this.scene, this.camera);
+    this.input = new Input(this.renderer.gl.domElement);
+    this.map = new StarMap(this.renderer.gl.domElement);
+    this.map.onClose = () => this.closeMap();
+    this.map.onWarp = (id) => this.requestWarp(id);
+    this.map.onSelect = () => this.refreshWarpButton();
+
+    this.scene.add(this.ship.group, this.player.group, this.props.group, this.combatView.group);
+    this.loadPlanet(resolvePlanetId(location.search));
+
+    this.renderer.gl.setAnimationLoop(() => this.tick());
+    void this.showTitle();
+  }
+
+  // ───────────────────────────────────────── 시나리오
+  private async showTitle() {
+    this.screen = 'title';
+    const save = loadSave(storage, CHAPTER1_V1_STEP_IDS);
+    const choice = await Screens.title(!!save);
+    if (choice === 'continue' && save) this.startStory(save);
+    else {
+      clearSave(storage);
+      this.startStory(null);
+    }
+  }
+
+  /** 새로 시작(save 없음: 지금 행성에서) 또는 이어하기(저장된 행성 착륙장, 지금 단계 처음부터). */
+  private startStory(save: SaveState | null) {
+    if (save && save.planet !== this.planet.def.id && getPlanet(save.planet)) this.loadPlanet(save.planet);
+    this.runner = new ScenarioRunner(STORY, save ?? undefined);
+    this.runner.setPlanet(this.planet.def.id);
+    this.input.releaseAll();
+    this.screen = 'planet';
+    this.apply(this.runner.start(this.planet.def.id));
+  }
+
+  /** 착륙 목표가 나타났을 때 이미 이 행성에 착륙해 있으면 그 착륙을 바로 인정한다(다시 이륙·착륙하지 않게). */
+  private checkAlreadyLanded() {
+    const step = this.runner?.step;
+    if (!step || step.kind !== 'objective' || step.planet !== this.planet.def.id) return;
+    const kind = step.condition.kind;
+    if ((kind !== 'landOnPad' && kind !== 'landNear') || this.mode !== 'foot' || this.ship.state !== 'landed') return;
+    const p = this.ship.group.position;
+    this.emit({ type: 'landed', planet: this.planet.def.id, x: p.x, z: p.z });
+  }
+
+  private apply(outputs: RunnerOutput[]) {
+    const runner = this.runner;
+    if (!runner) return;
+    for (const o of outputs) {
+      switch (o.type) {
+        case 'say':
+          this.dialogue.play(
+            o.lines,
+            () => this.apply(runner.handle({ type: 'dialogueDone' })),
+            (c) => c.flag && runner.choose(c.flag),
+          );
+          break;
+        case 'radio':
+          this.dialogue.radio(o.line);
+          break;
+        case 'clue':
+          this.hud.toast(`단서 획득: ${o.clue.name}`, 3.5);
+          break;
+        case 'save':
+          runner.setPlanet(this.planet.def.id);
+          writeSave(storage, runner.state);
+          break;
+        case 'end':
+          if (o.arc === 'ch1') this.pendingEnd = true;
+          else this.hud.toast(`${this.planet.def.name} 사건 완료`, 4);
+          break;
+        case 'objective':
+          queueMicrotask(() => this.checkAlreadyLanded()); // 목표 줄 자체는 매 프레임 runner에서 읽는다
+          break;
+      }
+    }
+  }
+
+  private emit(e: GameEvent) {
+    if (this.runner) this.apply(this.runner.handle(e));
+  }
+
+  private async chapterEnd() {
+    const runner = this.runner!;
+    this.pendingEnd = false;
+    this.screen = 'title';
+    this.input.releaseAll();
+    const clues = STORY.clues.filter((c) => runner.state.clues.includes(c.id));
+    const choice = await Screens.chapterEnd(clues);
+    if (choice === 'restart') {
+      clearSave(storage);
+      location.reload();
+      return;
+    }
+    this.screen = 'planet';
+  }
+
+  /** 매 프레임: 소품·빛기둥·목표 줄·나침반 표시를 진행 상태에 맞춘다. */
+  private updateStory(dt: number, now: number) {
+    const runner = this.runner;
+    if (!runner) return;
+    const pid = this.planet.def.id;
+    const active = runner.activePoints(pid);
+    const target = runner.target();
+    const here = target && target.planet === pid ? target : null;
+    const hereDist = here ? Math.hypot(here.x - this.focus.x, here.z - this.focus.z) : 0;
+    // 숨은 지점은 걸어서 다가가야 드러난다(안개 때문에 하늘에선 못 찾음): 비행 중엔 거리를 무한으로 본다
+    const revealDist = this.mode === 'foot' ? hereDist : Infinity;
+    const hidden = here?.id ? revealState(STORY.points.find((p) => p.id === here.id), revealDist, this.revealed) === 'faint' : false;
+    this.props.sync(shownPoints(STORY.points, pid, active), hidden ? null : here);
+    this.props.update(dt, now, this.focus);
+    this.player.setCarrying(runner.carrying);
+
+    if (runner.arc === null) {
+      const next = runner.nextArc();
+      // 다음 아크의 무대에 이미 있으면 바로 시작(보통은 도착할 때 시작된다)
+      if (next?.planet === pid && !this.dialogue.active && !this.pendingEnd) this.apply(runner.arrive(pid));
+      const name = next ? getPlanet(next.planet)?.name ?? MAP_ENTRIES.find((e) => e.id === next.planet)?.name : null;
+      this.hud.setObjective(name ? `새 사건: ${name} — 지도(M)에서 ${toward(name)} 이동` : NO_STORY_TEXT);
+      this.hud.setTarget(null);
+      return;
+    }
+    const text = runner.objectiveText();
+    if (text && runner.activeEncounter(pid) && (this.mode === 'foot' || this.ship.state === 'landed')) {
+      this.hud.setObjective(`${text} — 이륙하세요`);
+      this.hud.setTarget(null);
+      return;
+    }
+    if (!text || !target) {
+      this.hud.setObjective(text);
+      this.hud.setTarget(null);
+      return;
+    }
+    if (here) {
+      const dx = here.x - this.focus.x;
+      const dz = here.z - this.focus.z;
+      this.hud.setObjective(text, hidden ? undefined : hereDist);
+      this.hud.setTarget(-THREE.MathUtils.radToDeg(Math.atan2(dx, dz)), hidden);
+    } else {
+      const name = getPlanet(target.planet)?.name ?? target.planet;
+      this.hud.setObjective(`${text} — 지도(M)에서 ${toward(name)} 이동`);
+      this.hud.setTarget(null);
+    }
+  }
+
+  /** 도보 중 시나리오 지점: 들어갈 때 reached, F로 진행되는 지점이면 안내를 돌려준다. */
+  private storyPointNear(): PointDef | null {
+    const runner = this.runner;
+    if (!runner) return null;
+    const pid = this.planet.def.id;
+    const pp = this.player.group.position;
+    const inside = (p: PointDef) => Math.hypot(pp.x - p.x, pp.z - p.z) < p.radius;
+    for (const p of runner.activePoints(pid)) {
+      const now = inside(p);
+      if (now && !this.insidePoints.has(p.id)) {
+        this.insidePoints.add(p.id);
+        this.emit({ type: 'reached', point: p.id });
+      } else if (!now) this.insidePoints.delete(p.id);
+    }
+    return runner.interactable(pid).find(inside) ?? null;
+  }
+
+  /**
+   * 행성 전환: 이전 행성 정리 → 새 행성 생성.
+   * landed: 시작 위치에 착륙·도보, airborne(워프 도착): 착륙장 상공에 비행·탑승 상태.
+   */
+  loadPlanet(id: string, arrival: 'landed' | 'airborne' = 'landed') {
+    const def = getPlanet(id) ?? vela3;
+    this.planet?.dispose();
+    this.planet = new PlanetScene(def, this.scene, this.renderer.gl);
+
+    const [sx, sz, syaw] = def.spawn.ship;
+    this.ship.placeAt(sx, sz, syaw);
+    const [px, pz, pyaw] = def.spawn.player;
+    this.player.placeAt(px, pz, pyaw);
+    this.player.setVisible(true);
+
+    this.mode = 'foot';
+    this.cam.targetDistance = 8;
+    this.cam.height = 1.6;
+    this.cam.yaw = pyaw;
+    this.cam.update(this.player.group.position, 0, true);
+    this.camera.fov = 60;
+    this.camera.updateProjectionMatrix();
+    this.hud.setMode('foot');
+    this.hud.setPrompt(null);
+    this.hud.setLocation(def.name, def.subtitle);
+    this.props.sync([], null);
+    this.insidePoints.clear();
+    this.endCombat();
+    this.runner?.setPlanet(def.id);
+
+    if (arrival === 'airborne') {
+      this.ship.placeAirborne(sx, sz, syaw, PAD_TOP + ARRIVAL_HEIGHT);
+      this.player.setVisible(false);
+      this.mode = 'ship';
+      this.cam.targetDistance = 22;
+      this.cam.height = 3;
+      this.cam.yaw = syaw;
+      this.cam.update(this.ship.group.position, 0, true);
+      this.hud.setMode('ship');
+    }
+  }
+
+  // ───────────────────────────────────────── 지도·워프
+  private openMap() {
+    this.screen = 'map';
+    this.input.releaseAll();
+    this.hud.setPrompt(null);
+    this.renderer.setView(this.map.scene, this.map.camera); // 먼저: 카메라 비율을 맞춘 뒤 open이 시점 거리를 정한다
+    this.map.open(this.planet.def.id, this.availableIds(), (id) => ({
+      clue: this.runner?.clueFor(id)?.name,
+      newEvent: this.runner?.hasNewEvent(id),
+    }));
+  }
+
+  private closeMap() {
+    if (this.screen !== 'map') return;
+    this.map.close();
+    this.screen = 'planet';
+    this.renderer.setView(this.scene, this.camera);
+  }
+
+  private warpContext(): WarpContext {
+    const sp = this.ship.group.position;
+    const pp = this.player.group.position;
+    return {
+      mode: this.mode,
+      shipState: this.ship.state,
+      nearShip: this.mode === 'foot' && this.ship.state === 'landed' && Math.hypot(pp.x - sp.x, pp.z - sp.z) < BOARD_RANGE,
+      busy: this.pendingWarp !== null,
+      combat: !!this.runner?.activeEncounter(this.planet.def.id),
+    };
+  }
+
+  /** 월드가 있고 이야기로 잠기지 않은 행성(지금 행성은 늘 포함). */
+  private availableIds(): Set<string> {
+    const ids = new Set(this.builtIds);
+    for (const id of this.runner?.lockedPlanets() ?? []) if (id !== this.planet.def.id) ids.delete(id);
+    return ids;
+  }
+
+  private statusOf(id: string) {
+    const e = MAP_ENTRIES.find((m) => m.id === id);
+    return e ? entryStatus(e, this.availableIds(), this.planet.def.id) : 'uncharted';
+  }
+
+  private refreshWarpButton() {
+    const id = this.map.selectedId;
+    if (!id) return;
+    const status = this.statusOf(id);
+    const d = warpDecision(this.warpContext(), status);
+    const label = this.pendingWarp ? '워프 중' : status === 'current' ? '현재 위치' : status === 'uncharted' ? '항로 미개척' : undefined;
+    this.map.setWarpEnabled(d.kind !== 'disabled', label);
+  }
+
+  private requestWarp(id: string) {
+    const d = warpDecision(this.warpContext(), this.statusOf(id));
+    switch (d.kind) {
+      case 'disabled':
+        return;
+      case 'board-first':
+      case 'blocked':
+        this.map.showMessage(d.message);
+        return;
+      case 'auto-takeoff':
+        this.closeMap();
+        this.board();
+        this.pendingWarp = { target: id, phase: 'wait', elapsed: 0, frames: 0, loaded: false };
+        return;
+      case 'after-takeoff':
+        this.closeMap();
+        this.pendingWarp = { target: id, phase: 'wait', elapsed: 0, frames: 0, loaded: false };
+        return;
+      case 'now':
+        this.closeMap();
+        this.startTunnel(id);
+    }
+  }
+
+  private startTunnel(target: string) {
+    this.tunnel ??= new WarpTunnel();
+    this.screen = 'warp';
+    this.input.releaseAll();
+    document.body.classList.add('warping');
+    this.hud.setPrompt(null);
+    this.renderer.setView(this.tunnel.scene, this.tunnel.camera);
+    this.pendingWarp = { target, phase: 'tunnel', elapsed: 0, frames: 0, loaded: false };
+  }
+
+  private tickTunnel(dt: number, now: number) {
+    const w = this.pendingWarp!;
+    w.elapsed += dt;
+    w.frames++;
+    this.tunnel!.update(now, w.elapsed / WARP_SECONDS);
+    // 터널 첫 화면이 그려진 뒤에 행성을 바꿔, 그 순간의 멈칫거림이 터널 속에 묻히게 한다
+    if (!w.loaded && w.frames >= 2) {
+      this.loadPlanet(w.target, 'airborne');
+      w.loaded = true;
+    }
+    if (w.loaded && w.elapsed >= WARP_SECONDS) {
+      this.pendingWarp = null;
+      this.screen = 'planet';
+      document.body.classList.remove('warping');
+      this.renderer.setView(this.scene, this.camera);
+      this.hud.toast(`${this.planet.def.name} 상공에 도착했습니다`, 3);
+      if (this.runner) this.apply(this.runner.arrive(this.planet.def.id));
+    }
+  }
+
+  private board() {
+    this.mode = 'ship';
+    this.player.setVisible(false);
+    this.ship.takeOff();
+    this.cam.targetDistance = 22;
+    this.cam.height = 3;
+    this.hud.setMode('ship');
+    this.hud.toast('이륙 — W/S 추력 · A/D 선회 · Space/C 고도');
+  }
+
+  private disembark() {
+    this.mode = 'foot';
+    const e = this.ship.exitPoint();
+    this.player.placeAt(e.x, e.z, this.ship.yaw);
+    this.player.setVisible(true);
+    this.cam.targetDistance = 8;
+    this.cam.height = 1.6;
+    this.hud.setMode('foot');
+  }
+
+  private tick() {
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const now = this.clock.elapsedTime;
+    const input = this.input;
+    input.update();
+    const look = input.consumeLook();
+    const interact = input.consumeInteract();
+    const toggleMap = input.consumeMapToggle();
+    const closeMap = input.consumeMapClose();
+
+    // 제목·1장 끝 화면: 입력 없이 배경만 그린다
+    if (this.screen === 'title') {
+      this.cam.update(this.focus, dt);
+      this.planet.update(now, this.camera, this.focus);
+      this.renderer.render();
+      return;
+    }
+    this.dialogue.update(dt); // 무전은 지도·워프 중에도 흐른다
+
+    // 지도·터널 화면: 게임은 멈춘 채(캐릭터 정지, 우주선 제자리) 그 화면만 그린다
+    if (this.screen === 'warp') {
+      this.tickTunnel(dt, now);
+      this.renderer.render();
+      return;
+    }
+    if (this.screen === 'map') {
+      if (toggleMap || closeMap) this.closeMap();
+      else this.map.update(dt);
+      this.renderer.render();
+      return;
+    }
+    if (this.pendingEnd && !this.pendingWarp) {
+      void this.chapterEnd();
+      this.renderer.render();
+      return;
+    }
+    if (toggleMap && !this.pendingWarp) {
+      this.openMap();
+      this.renderer.render();
+      return;
+    }
+    this.cam.addLook(look.dx, look.dy, look.zoom, now);
+
+    if (this.mode === 'foot') {
+      this.ship.update(dt, null);
+      const sp = this.ship.group.position;
+      this.shipCollider.x = sp.x;
+      this.shipCollider.z = sp.z;
+      this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider]);
+
+      const pp = this.player.group.position;
+      const near = Math.hypot(pp.x - sp.x, pp.z - sp.z) < BOARD_RANGE && this.ship.state === 'landed';
+      const point = this.storyPointNear();
+      if (point) {
+        // 시나리오 지점이 우주선 탑승보다 먼저
+        this.hud.setPrompt(`<kbd>F</kbd> ${point.prompt}`, point.prompt);
+        if (interact) {
+          if (point.doneText) this.hud.toast(point.doneText);
+          this.emit({ type: 'interacted', point: point.id });
+        }
+      } else {
+        this.hud.setPrompt(near ? '<kbd>F</kbd> 우주선 탑승' : null, '탑승');
+        if (near && interact) this.board();
+      }
+
+      this.focus.copy(pp);
+      this.hud.update(-THREE.MathUtils.radToDeg(this.cam.yaw), pp.y - PAD_TOP, this.player.speed);
+    } else {
+      const ship = this.ship;
+      const waiting = this.pendingWarp?.phase === 'wait';
+      const defeated = !!this.combat && this.combat.defeat > 0;
+      ship.update(dt, waiting || defeated ? null : input);
+      this.cam.autoAlign(ship.yaw, dt, now);
+
+      if (waiting) {
+        this.hud.setPrompt(null);
+        if (ship.state === 'flying') this.startTunnel(this.pendingWarp!.target);
+      } else if (ship.state === 'flying' && this.combat) {
+        this.hud.setPrompt(ship.altitude < 14 && !defeated ? '교전 중에는 착륙할 수 없습니다' : null);
+      } else if (ship.state === 'flying') {
+        this.hud.setPrompt(ship.altitude < 14 ? '<kbd>F</kbd> 착륙' : null, '착륙');
+        if (interact) {
+          const why = ship.tryLand();
+          if (why) this.hud.toast(why);
+        }
+      } else {
+        this.hud.setPrompt(null);
+      }
+      if (ship.state === 'landed') {
+        const p = ship.group.position;
+        this.disembark();
+        this.emit({ type: 'landed', planet: this.planet.def.id, x: p.x, z: p.z });
+      }
+
+      this.updateCombat(dt, now);
+      const fighting = !!this.runner?.activeEncounter(this.planet.def.id);
+      if (!this.pendingWarp && this.autoOpen.update(ship.group.position.y - PAD_TOP, ship.state === 'flying' && !fighting)) this.openMap();
+
+      this.focus.copy(ship.group.position);
+      this.hud.update(-THREE.MathUtils.radToDeg(this.cam.yaw), ship.altitude, ship.speed);
+    }
+
+    // 비행 중엔 속도에 따라 시야각을 넓혀 속도감
+    const fov = this.mode === 'ship' ? 60 + Math.min(18, this.ship.speed * 0.12) : 60;
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-3 * dt));
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.cam.update(this.focus, dt);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt);
+      const a = SHAKE_AMP * (this.shake / SHAKE_SECONDS);
+      this.camera.position.x += (Math.random() - 0.5) * 2 * a;
+      this.camera.position.y += (Math.random() - 0.5) * 2 * a;
+    }
+    this.combatView.update(dt);
+    this.updateCombatHud();
+    this.updateStory(dt, now);
+    this.planet.update(now, this.camera, this.focus);
+    this.renderer.render();
+  }
+
+  // ───────────────────────────────────────── 비행 전투
+  /** 비행 중 매 프레임: 교전 시작 조건 확인, 진행, 끝 처리. */
+  private updateCombat(dt: number, now: number) {
+    const runner = this.runner;
+    const ship = this.ship;
+    const def = runner?.activeEncounter(this.planet.def.id) ?? null;
+    if (!def) {
+      this.endCombat();
+      return;
+    }
+    if (!this.combat) {
+      if (ship.state !== 'flying' || ship.group.position.y - PAD_TOP < def.startAltitude) return;
+      const p = ship.group.position;
+      this.combat = {
+        enc: new Encounter(def.drones, { pos: p.clone(), yaw: ship.yaw }, (x, z) => world.terrain.ground(x, z)),
+        def,
+        origin: { x: p.x, y: p.y, z: p.z, yaw: ship.yaw },
+        defeat: 0,
+      };
+      this.dialogue.radio(def.startLine);
+      this.combatHud.show(true);
+    }
+    const c = this.combat;
+    if (c.defeat > 0) {
+      c.defeat -= dt;
+      if (c.defeat <= 0) this.retryCombat(c);
+      this.combatView.sync(c.enc, now);
+      return;
+    }
+    const firing = this.input.fire && this.mode === 'ship' && ship.state === 'flying';
+    const events = c.enc.update(dt, { pos: ship.group.position, vel: ship.velocity, yaw: ship.yaw }, firing);
+    this.combatView.sync(c.enc, now);
+    for (const e of events) {
+      switch (e.type) {
+        case 'kill':
+          this.combatView.burst(e.at, true);
+          this.emit({ type: 'destroyed', encounter: c.def.id });
+          break;
+        case 'hit':
+          this.combatView.burst(e.at);
+          break;
+        case 'playerHit':
+          this.combatHud.flash();
+          this.shake = SHAKE_SECONDS;
+          break;
+        case 'defeat':
+          this.combatView.burst(ship.group.position, true);
+          ship.group.visible = false;
+          this.combatHud.showDefeat(true);
+          this.input.releaseAll();
+          c.defeat = DEFEAT_SECONDS;
+          break;
+      }
+    }
+    // 마지막 격추로 목표가 넘어갔으면 정리
+    if (this.combat && !runner!.activeEncounter(this.planet.def.id)) this.endCombat();
+  }
+
+  /** 패배 뒤: 교전 시작점에서 실드·선체 가득, 드론 새로. */
+  private retryCombat(c: Combat) {
+    c.defeat = 0;
+    c.enc.reset();
+    this.runner?.restartStep();
+    this.combatView.clear();
+    const o = c.origin;
+    this.ship.placeAirborne(o.x, o.z, o.yaw, o.y);
+    this.ship.group.visible = true;
+    this.cam.yaw = o.yaw;
+    this.cam.update(this.ship.group.position, 0, true);
+    this.combatHud.showDefeat(false);
+  }
+
+  private endCombat() {
+    if (!this.combat) return;
+    this.combat = null;
+    this.combatView.clear();
+    this.combatHud.show(false);
+    this.ship.group.visible = true;
+  }
+
+  /** 실드·선체 막대, 조준 괄호, 화면 밖 적 화살표. */
+  private updateCombatHud() {
+    const c = this.combat;
+    if (!c) return;
+    this.combatHud.setHealth(c.enc.health.shield, c.enc.health.hull);
+    const w = innerWidth;
+    const h = innerHeight;
+    const lock = c.enc.drones.find((d) => d.alive && d.id === c.enc.lockId);
+    let lockScreen: { x: number; y: number } | null = null;
+    const arrows: number[] = [];
+    for (const d of c.enc.drones) {
+      if (!d.alive) continue;
+      const v = this.ndc.copy(d.pos).project(this.camera);
+      const behind = v.z > 1;
+      const onScreen = !behind && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+      if (d === lock && onScreen) lockScreen = { x: (v.x + 1) * 0.5 * w, y: (1 - v.y) * 0.5 * h };
+      if (!onScreen && c.defeat <= 0) {
+        const sx = behind ? -v.x : v.x;
+        const sy = behind ? -v.y : v.y;
+        arrows.push(Math.atan2(sx, sy));
+      }
+    }
+    this.combatHud.setLock(c.defeat > 0 ? null : lockScreen, lock ? lock.pos.distanceTo(this.ship.group.position) : undefined);
+    this.combatHud.setArrows(arrows);
+  }
+}

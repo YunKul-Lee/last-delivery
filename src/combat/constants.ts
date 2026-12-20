@@ -1,0 +1,34 @@
+/** 가벼운 비행 전투 수치(spec 값). 손맛 조정은 여기서. */
+export const LOCK_H = (30 * Math.PI) / 180;
+export const LOCK_V = (35 * Math.PI) / 180;
+export const LOCK_RANGE = 220;
+export const LOCK_HOLD = 0.5;
+
+export const FIRE_RATE = 6;
+export const PLAYER_BOLT_SPEED = 160;
+export const PLAYER_BOLT_LIFE = 2;
+export const PLAYER_BOLTS = 48;
+
+export const DRONE_HP = 3;
+export const DRONE_HIT_R = 2.0;
+export const DRONE_SPEED = 45;
+export const ORBIT_MIN = 40;
+export const ORBIT_MAX = 80;
+export const DRONE_MIN_CLEAR = 8;
+export const DRONE_CEILING = 400;
+export const SPAWN_MIN = 60;
+export const SPAWN_MAX = 120;
+
+export const ENEMY_FIRE_MIN = 1.6;
+export const ENEMY_FIRE_MAX = 2.4;
+export const ENEMY_BOLT_SPEED = 35;
+export const ENEMY_BOLT_LIFE = 6;
+export const ENEMY_BOLTS = 16;
+export const MAX_SHOOTERS = 2;
+
+export const SHIELD = 100;
+export const HULL = 100;
+export const BOLT_DAMAGE = 12;
+export const SHIP_HIT_R = 3.0;
+export const REGEN_DELAY = 3;
+export const REGEN_RATE = 25;
