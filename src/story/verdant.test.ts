@@ -139,7 +139,7 @@ test.each(['deliver', 'expose', 'deal'])('play-through choosing %s leaves one le
   expect(STORY.clues.find((c) => c.id === 'echo-map')!.name).toBe('에코의 옛 지도 조각');
   expect(flags).toEqual(expect.arrayContaining(['done:jungle', 'done:arc:verdant']));
   expect(r.arc).toBeNull();
-  expect(r.nextArc()).toBeNull();
+  expect(r.nextArc()?.id).toBe('halo');
 });
 
 test('haro line differs per choice', () => {

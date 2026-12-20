@@ -1,4 +1,4 @@
-import type { Arc, ClueDef, Condition, EncounterDef, GameEvent, Line, PointDef, RunnerOutput, SaveState, Scenario, Step } from './types';
+import type { Arc, ClueDef, Condition, EncounterDef, GameEvent, Line, ObjectiveStep, PointDef, RunnerOutput, SaveState, Scenario, Step } from './types';
 
 interface Progress {
   arc: Arc | null;
@@ -54,6 +54,16 @@ export class ScenarioRunner {
   }
   get step(): Step | null {
     return this.s.arc?.steps[this.s.stepIndex] ?? null;
+  }
+  /** 지금 단계가 objective면 그것, 아니면 그 뒤 첫 objective(say·clue·flag는 건너뜀). end나 아크 없음 → null. */
+  upcomingObjective(): ObjectiveStep | null {
+    const steps = this.s.arc?.steps ?? [];
+    for (let i = this.s.stepIndex; i < steps.length; i++) {
+      const s = steps[i];
+      if (s.kind === 'objective') return s;
+      if (s.kind === 'end') return null;
+    }
+    return null;
   }
   get carrying() {
     return this.holding;
@@ -142,7 +152,8 @@ export class ScenarioRunner {
   /** 지금 단계가 이 행성의 교전 목표면 그 교전. */
   activeEncounter(planet: string): EncounterDef | null {
     const step = this.step;
-    if (!step || step.kind !== 'objective' || step.planet !== planet || step.condition.kind !== 'defeat') return null;
+    if (!step || step.kind !== 'objective' || step.planet !== planet) return null;
+    if (step.condition.kind !== 'defeat' && step.condition.kind !== 'escape') return null;
     const id = step.condition.encounter;
     return this.scenario.encounters.find((e) => e.id === id) ?? null;
   }
@@ -152,7 +163,7 @@ export class ScenarioRunner {
     const step = this.step;
     if (!step || step.kind !== 'objective') return null;
     const c = step.condition;
-    if (c.kind === 'landOnPad') return { id: null, planet: c.planet, x: 0, z: 0 };
+    if (c.kind === 'landOnPad' || c.kind === 'escape') return { id: null, planet: c.planet, x: 0, z: 0 };
     if (c.kind === 'defeat') return null;
     const id = c.kind === 'carry' ? (this.holding ? c.to : c.from) : c.point;
     const p = this.points.get(id);
@@ -193,6 +204,7 @@ export class ScenarioRunner {
         return [c.from, c.to];
       case 'landOnPad':
       case 'defeat':
+      case 'escape':
         return [];
       default:
         return [c.point];
@@ -218,6 +230,7 @@ export class ScenarioRunner {
         return !!p && e.type === 'landed' && e.planet === p.planet && Math.hypot(e.x - p.x, e.z - p.z) <= p.radius;
       }
       case 'landOnPad':
+      case 'escape':
         return e.type === 'landed' && e.planet === c.planet && Math.hypot(e.x, e.z) <= PAD_LAND_RADIUS;
       case 'defeat':
         if (e.type === 'destroyed' && e.encounter === c.encounter) this.moved++;

@@ -377,3 +377,49 @@ test('target carries the point id (null for the pad)', () => {
   p.start('ice');
   expect(p.target()?.id).toBeNull();
 });
+
+const chase: Scenario = {
+  points: [],
+  clues: [],
+  encounters: [{ id: 'h1', planet: 'station', drones: 3, startAltitude: 0, behavior: 'chase', startLine: { speaker: '사냥꾼', text: '찾았다' } }],
+  arcs: [{ id: 'h', planet: 'station', requires: [], steps: [
+    { id: 'h-intro', kind: 'say', lines: [{ speaker: '하로', text: '도착' }] },
+    { id: 'h-clue', kind: 'flag', flag: 'x' },
+    { id: 'h-run', kind: 'objective', text: '도킹 베이로 피하세요', planet: 'station', condition: { kind: 'escape', encounter: 'h1', planet: 'station' } },
+    { id: 'h-after', kind: 'say', lines: [{ speaker: '하로', text: '휴' }] },
+    { id: 'h-end', kind: 'end' },
+  ] }],
+};
+
+test('escape is satisfied by landing on that planet pad and exposes its encounter', () => {
+  const r = new ScenarioRunner(chase);
+  r.start('station');
+  expect(r.activeEncounter('station')).toBeNull();
+  r.handle({ type: 'dialogueDone' });
+  expect(r.step?.id).toBe('h-run');
+  expect(r.activeEncounter('station')?.id).toBe('h1');
+  expect(r.activeEncounter('vela3')).toBeNull();
+  expect(r.target()).toEqual({ id: null, planet: 'station', x: 0, z: 0 });
+  expect(r.objectiveText()).toBe('도킹 베이로 피하세요');
+  expect(r.activePoints('station')).toEqual([]);
+  // 다른 곳 착륙·처치는 무시
+  expect(r.handle({ type: 'landed', planet: 'station', x: 200, z: 0 }).some((o) => o.type === 'save')).toBe(false);
+  r.handle({ type: 'destroyed', encounter: 'h1' });
+  expect(r.step?.id).toBe('h-run');
+  const out = r.handle({ type: 'landed', planet: 'station', x: 3, z: -2 });
+  expect(types(out)).toContain('save');
+  expect(r.step?.id).toBe('h-after');
+  expect(r.activeEncounter('station')).toBeNull();
+});
+
+test('upcomingObjective looks past say steps', () => {
+  const r = new ScenarioRunner(chase);
+  expect(r.upcomingObjective()).toBeNull();
+  r.start('station');
+  expect(r.step?.id).toBe('h-intro');
+  expect(r.upcomingObjective()?.id).toBe('h-run');
+  r.handle({ type: 'dialogueDone' });
+  expect(r.upcomingObjective()?.id).toBe('h-run');
+  r.handle({ type: 'landed', planet: 'station', x: 0, z: 0 });
+  expect(r.upcomingObjective()).toBeNull();
+});

@@ -23,7 +23,7 @@ export interface PointDef {
   /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
   fixture?: boolean;
   /** npc 모습. 없으면 유나. */
-  look?: 'yuna' | 'miner' | 'scientist';
+  look?: 'yuna' | 'miner' | 'scientist' | 'broker';
   /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */
   revealAt?: number;
 }
@@ -34,7 +34,9 @@ export type Condition =
   | { kind: 'carry'; from: string; to: string; count: number }
   | { kind: 'landNear'; point: string }
   | { kind: 'landOnPad'; planet: string }
-  | { kind: 'defeat'; encounter: string; count: number };
+  | { kind: 'defeat'; encounter: string; count: number }
+  /** 교전에 쫓기다 그 행성 착륙장에 내리면 끝(추격). */
+  | { kind: 'escape'; encounter: string; planet: string };
 
 export type ObjectiveStep = { id: string; kind: 'objective'; text: string; planet: string; condition: Condition };
 
