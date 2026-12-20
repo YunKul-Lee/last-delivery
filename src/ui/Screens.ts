@@ -31,7 +31,8 @@ export const Screens = {
     return new Promise((resolve) => {
       const el = open(
         'title',
-        `<div class="scr-panel"><div class="scr-kicker">LAST DELIVERY</div><h1>마지막 배송</h1><div class="scr-actions"></div></div>`,
+        `<div class="scr-panel"><div class="scr-kicker">LAST DELIVERY</div><h1>마지막 배송</h1><div class="scr-actions"></div></div>` +
+          `<div class="scr-version">v${__APP_VERSION__}</div>`,
       );
       const actions = el.querySelector('.scr-actions')!;
       const done = (v: 'continue' | 'new') => {

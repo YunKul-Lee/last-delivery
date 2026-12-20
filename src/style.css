@@ -198,6 +198,10 @@ body.screen-open #dialogue, body.screen-open #hud, body.screen-open #touch-ui { 
   background: radial-gradient(ellipse at center, rgba(4, 10, 18, 0.55), rgba(2, 5, 10, 0.88));
 }
 #screen[hidden] { display: none; }
+.scr-version {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
+  font-size: 13px; letter-spacing: 0.08em; color: var(--hud-dim);
+}
 .scr-panel { text-align: center; padding: 24px; max-width: min(560px, 92vw); }
 .scr-kicker { font-size: 13px; letter-spacing: 0.5em; color: var(--hud-dim); }
 .scr-panel h1 {
