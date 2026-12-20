@@ -137,12 +137,13 @@ export class Encounter {
 
       d.cooldown -= dt;
       if (!holdOff && d.cooldown <= 0 && turn.has(d.id) && this.canEnemyFire()) {
-        // 사냥꾼 탄은 쏜 기체의 속도를 물려받는다(뒤에서 쏴도 앞서가는 우주선에 닿게)
+        // 사냥꾼 탄은 우주선 속도를 더해 쏜다: 우주선이 얼마나 빠르든 늘 초속 35m로 다가오는 느린 탄
+        // (더하지 않으면 크루즈로 도망치는 우주선에 영영 닿지 않는다)
         want.subVectors(ship.pos, d.pos).normalize().multiplyScalar(C.ENEMY_BOLT_SPEED);
-        if (chase) want.add(d.vel);
+        if (chase) want.add(ship.vel);
         this.fire(d.pos, want, true);
         this.enemyShots.push(this.time);
-        d.cooldown = C.ENEMY_FIRE_MIN + this.rng() * (C.ENEMY_FIRE_MAX - C.ENEMY_FIRE_MIN);
+        d.cooldown = (C.ENEMY_FIRE_MIN + this.rng() * (C.ENEMY_FIRE_MAX - C.ENEMY_FIRE_MIN)) * (chase ? C.HUNTER_FIRE_SLOW : 1);
         ev.push({ type: 'shot', enemy: true });
       }
     }
@@ -207,8 +208,10 @@ export class Encounter {
   }
 
   private canEnemyFire() {
-    this.enemyShots = this.enemyShots.filter((t) => this.time - t < C.ENEMY_FIRE_MIN);
-    return this.enemyShots.length < C.MAX_SHOOTERS;
+    const chase = this.opts.behavior === 'chase';
+    const window = C.ENEMY_FIRE_MIN * (chase ? C.HUNTER_FIRE_SLOW : 1);
+    this.enemyShots = this.enemyShots.filter((t) => this.time - t < window);
+    return this.enemyShots.length < (chase ? C.HUNTER_MAX_SHOOTERS : C.MAX_SHOOTERS);
   }
 
   private fire(from: Vector3, vel: Vector3, enemy: boolean) {

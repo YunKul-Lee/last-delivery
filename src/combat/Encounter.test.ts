@@ -197,3 +197,29 @@ test('orbit encounters behave as before', () => {
   run(b, ship(), false, 2);
   a.drones.forEach((d, i) => expect(d.pos.distanceTo(b.drones[i].pos)).toBeLessThan(1e-9));
 });
+
+test('chase bolts close on a cruising ship at about the slow enemy bolt speed', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 30, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  const s: ShipView = { pos: new Vector3(0, 30, 0), vel: new Vector3(0, 0, 55), yaw: 0 };
+  let checked = 0;
+  for (let t = 0; t < 12 && checked === 0; t += 1 / 60) {
+    s.pos.addScaledVector(s.vel, 1 / 60);
+    const ev = e.update(1 / 60, s, false);
+    if (!ev.some((x) => x.type === 'shot' && x.enemy)) continue;
+    for (const b of e.bolts.filter((x) => x.enemy && x.active && x.life > 6 - 0.02)) {
+      expect(b.vel.clone().sub(s.vel).length()).toBeCloseTo(35, 0);
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(0);
+});
+
+test('hunters fire at a slower cadence than drones (HUNTER_FIRE_SLOW)', () => {
+  for (const seed of [3, 5, 9]) {
+    const e = new Encounter(3, { pos: new Vector3(0, 30, 0), yaw: 0 }, ground, rngOf(seed), chaseOpts());
+    const shots = run(e, ship(30), false, 30).filter((x) => x.type === 'shot' && x.enemy).length;
+    // 드론 교전은 30초에 18발 안팎. 사냥꾼은 2.4초 창마다 한 발이라 14발 이하
+    expect(shots, `seed ${seed}`).toBeGreaterThan(5);
+    expect(shots, `seed ${seed}`).toBeLessThanOrEqual(14);
+  }
+});

@@ -13,7 +13,7 @@ import { WarpTunnel } from '../map/WarpTunnel';
 import { CHAPTER1_V1_STEP_IDS } from '../story/chapter1';
 import { revealState, shownPoints } from '../story/points';
 import { STORY } from '../story/story';
-import { ScenarioRunner } from '../story/runner';
+import { PAD_LAND_RADIUS, ScenarioRunner } from '../story/runner';
 import { clearSave, loadSave, writeSave, type KV } from '../story/save';
 import { StoryProps } from '../story/StoryProps';
 import type { EncounterDef, GameEvent, PointDef, RunnerOutput, SaveState } from '../story/types';
@@ -32,6 +32,9 @@ type Screen = 'title' | 'planet' | 'map' | 'warp';
 const BOARD_RANGE = 7;
 const WARP_SECONDS = 3;
 const ARRIVAL_HEIGHT = 120;
+/** 추격 천장에 닿았을 때 안내(3초에 한 번 이하) */
+const CEILING_TEXT = '정거장 교통 관제 구역 — 고도 제한';
+const CEILING_TOAST_GAP = 3;
 /** 1장을 마친 뒤 목표 줄에 계속 띄우는 안내 */
 const NO_STORY_TEXT = '다음 이야기는 준비 중';
 /** 패배 연출(어두워짐) 시간 */
@@ -123,6 +126,7 @@ export class Game {
   readonly combatView = new CombatView();
   readonly combatHud = new CombatHud();
   combat: Combat | null = null;
+  private ceilingToastAt = -Infinity;
   private shake = 0;
   private ndc = new THREE.Vector3();
 
@@ -155,8 +159,12 @@ export class Game {
 
   /** 새로 시작(save 없음: 지금 행성에서) 또는 이어하기(저장된 행성 착륙장, 지금 단계 처음부터). */
   private startStory(save: SaveState | null) {
-    if (save && save.planet !== this.planet.def.id && getPlanet(save.planet)) this.loadPlanet(save.planet);
     this.runner = new ScenarioRunner(STORY, save ?? undefined);
+    // 추격(escape) 전에 저장됐으면 착륙장이 아니라 도착 지점 상공에서 추격을 처음부터
+    const up = save ? this.runner.upcomingObjective() : null;
+    const chase = !!save && up?.condition.kind === 'escape' && up.planet === save.planet && !!getPlanet(save.planet);
+    if (chase) this.loadPlanet(save!.planet, 'airborne');
+    else if (save && save.planet !== this.planet.def.id && getPlanet(save.planet)) this.loadPlanet(save.planet);
     this.runner.setPlanet(this.planet.def.id);
     this.input.releaseAll();
     this.screen = 'planet';
@@ -541,12 +549,14 @@ export class Game {
       if (waiting) {
         this.hud.setPrompt(null);
         if (ship.state === 'flying') this.startTunnel(this.pendingWarp!.target);
-      } else if (ship.state === 'flying' && this.combat) {
+      } else if (ship.state === 'flying' && this.combat && this.combat.def.behavior !== 'chase') {
         this.hud.setPrompt(ship.altitude < 14 && !defeated ? '교전 중에는 착륙할 수 없습니다' : null);
-      } else if (ship.state === 'flying') {
+      } else if (ship.state === 'flying' && !defeated) {
         this.hud.setPrompt(ship.altitude < 14 ? '<kbd>F</kbd> 착륙' : null, '착륙');
         if (interact) {
-          const why = ship.tryLand();
+          // 추격 중에는 도킹 베이 착륙장에만 내린다(다른 곳에 내리면 추격이 멈춘 채 걸어 다니게 된다)
+          const p = ship.group.position;
+          const why = this.combat && Math.hypot(p.x, p.z) > PAD_LAND_RADIUS ? '추격 중에는 도킹 베이에만 내릴 수 있습니다' : ship.tryLand();
           if (why) this.hud.toast(why);
         }
       } else {
@@ -601,7 +611,11 @@ export class Game {
       if (ship.state !== 'flying' || ship.group.position.y - PAD_TOP < def.startAltitude) return;
       const p = ship.group.position;
       this.combat = {
-        enc: new Encounter(def.drones, { pos: p.clone(), yaw: ship.yaw }, (x, z) => world.terrain.ground(x, z)),
+        enc: new Encounter(def.drones, { pos: p.clone(), yaw: ship.yaw }, (x, z) => world.terrain.ground(x, z), Math.random, {
+          behavior: def.behavior,
+          ceiling: def.ceiling,
+          push: (x, z, y) => world.pushOut(x, z, y, 4),
+        }),
         def,
         origin: { x: p.x, y: p.y, z: p.z, yaw: ship.yaw },
         defeat: 0,
@@ -610,15 +624,23 @@ export class Game {
       this.combatHud.show(true);
     }
     const c = this.combat;
+    ship.ceiling = c.def.ceiling ?? null;
+    if (ship.atCeiling && now - this.ceilingToastAt > CEILING_TOAST_GAP) {
+      this.ceilingToastAt = now;
+      this.hud.toast(CEILING_TEXT);
+    }
     if (c.defeat > 0) {
       c.defeat -= dt;
       if (c.defeat <= 0) this.retryCombat(c);
-      this.combatView.sync(c.enc, now);
+      this.combatView.sync(c.enc, now, c.def.craft);
       return;
     }
     const firing = this.input.fire && this.mode === 'ship' && ship.state === 'flying';
-    const events = c.enc.update(dt, { pos: ship.group.position, vel: ship.velocity, yaw: ship.yaw }, firing);
-    this.combatView.sync(c.enc, now);
+    // 도킹 베이 지붕 아래에 들어오면 사냥꾼은 쏘지 않고 물러선다
+    const sp = ship.group.position;
+    const holdOff = c.def.behavior === 'chase' && world.underRoof(sp.x, sp.z, sp.y);
+    const events = c.enc.update(dt, { pos: sp, vel: ship.velocity, yaw: ship.yaw }, firing, holdOff);
+    this.combatView.sync(c.enc, now, c.def.craft);
     for (const e of events) {
       switch (e.type) {
         case 'kill':
@@ -660,6 +682,7 @@ export class Game {
   }
 
   private endCombat() {
+    this.ship.ceiling = null;
     if (!this.combat) return;
     this.combat = null;
     this.combatView.clear();

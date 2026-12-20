@@ -24,6 +24,10 @@ export const HUNTER_TRAIL = 100;
 export const HUNTER_SPEED = 62;
 /** 기체 사이 좌우 간격(m) */
 export const HUNTER_SPREAD = 12;
+/** 사냥꾼 사격 간격 배수(드론보다 뜸하게 — 뒤에서 쏘는 탄은 곧게 날면 거의 다 맞으므로) */
+export const HUNTER_FIRE_SLOW = 1.5;
+/** 사냥꾼은 사격 창(ENEMY_FIRE_MIN × HUNTER_FIRE_SLOW)마다 한 발만 */
+export const HUNTER_MAX_SHOOTERS = 1;
 
 export const ENEMY_FIRE_MIN = 1.6;
 export const ENEMY_FIRE_MAX = 2.4;
