@@ -107,6 +107,8 @@ export class Encounter {
     this.health.update(dt);
 
     const chase = this.opts.behavior === 'chase';
+    // 지붕 아래로 피하면 날아오던 탄도 사라진다(감속하는 우주선을 뒤에서 따라잡지 않게)
+    if (holdOff) for (const b of this.bolts) if (b.enemy) b.active = false;
     const speed = chase ? C.HUNTER_SPEED : C.DRONE_SPEED;
     // 드론: 우주선 주위를 맴돌며 따라온다 / 사냥꾼: 뒤 HUNTER_TRAIL에서 쫓아온다
     const turn = new Set(shooters(this.drones, ship.pos));

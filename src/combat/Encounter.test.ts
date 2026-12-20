@@ -223,3 +223,21 @@ test('hunters fire at a slower cadence than drones (HUNTER_FIRE_SLOW)', () => {
     expect(shots, `seed ${seed}`).toBeLessThanOrEqual(14);
   }
 });
+
+test('holdOff clears enemy bolts already in flight', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 20, 0), yaw: 0 }, ground, rngOf(), chaseOpts());
+  const s = ship(20);
+  run(e, s, false, 6);
+  const b = e.bolts.find((x) => x.enemy)!;
+  b.active = true;
+  b.life = 5;
+  b.pos.set(0, 20, -20);
+  b.vel.set(0, 0, 40);
+  const hits = run(e, s, false, 1, () => false).filter((x) => x.type === 'playerHit');
+  expect(hits.length).toBeGreaterThan(0); // 그냥 두면 맞는다
+  b.active = true;
+  b.life = 5;
+  b.pos.set(0, 20, -20);
+  e.update(1 / 60, s, false, true);
+  expect(e.bolts.some((x) => x.enemy && x.active)).toBe(false);
+});

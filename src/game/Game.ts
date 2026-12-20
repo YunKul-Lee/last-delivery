@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CombatView } from '../combat/CombatView';
 import { Encounter } from '../combat/Encounter';
+import { chaseOrigin, holdForChaseIntro } from './chase';
 import { FollowCamera } from '../core/FollowCamera';
 import { Renderer } from '../core/Renderer';
 import { Player } from '../entities/Player';
@@ -543,7 +544,9 @@ export class Game {
       const ship = this.ship;
       const waiting = this.pendingWarp?.phase === 'wait';
       const defeated = !!this.combat && this.combat.defeat > 0;
-      ship.update(dt, waiting || defeated ? null : input);
+      const r = this.runner;
+      const holdIntro = !!r && holdForChaseIntro(r.upcomingObjective(), this.planet.def.id, !!this.combat, r.step?.kind);
+      ship.update(dt, waiting || defeated || holdIntro ? null : input);
       this.cam.autoAlign(ship.yaw, dt, now);
 
       if (waiting) {
@@ -551,7 +554,7 @@ export class Game {
         if (ship.state === 'flying') this.startTunnel(this.pendingWarp!.target);
       } else if (ship.state === 'flying' && this.combat && this.combat.def.behavior !== 'chase') {
         this.hud.setPrompt(ship.altitude < 14 && !defeated ? '교전 중에는 착륙할 수 없습니다' : null);
-      } else if (ship.state === 'flying' && !defeated) {
+      } else if (ship.state === 'flying' && !defeated && !holdIntro) {
         this.hud.setPrompt(ship.altitude < 14 ? '<kbd>F</kbd> 착륙' : null, '착륙');
         if (interact) {
           // 추격 중에는 도킹 베이 착륙장에만 내린다(다른 곳에 내리면 추격이 멈춘 채 걸어 다니게 된다)
@@ -609,9 +612,13 @@ export class Game {
     }
     if (!this.combat) {
       if (ship.state !== 'flying' || ship.group.position.y - PAD_TOP < def.startAltitude) return;
+      const ground = (x: number, z: number) => world.terrain.ground(x, z);
+      const p0 = ship.group.position;
+      const o = chaseOrigin(def, this.planet.def.arrival, { x: p0.x, y: p0.y, z: p0.z, yaw: ship.yaw }, ground);
+      if (Math.hypot(o.x - p0.x, o.z - p0.z) > 1 || Math.abs(o.y - p0.y) > 1) ship.placeAirborne(o.x, o.z, o.yaw, o.y);
       const p = ship.group.position;
       this.combat = {
-        enc: new Encounter(def.drones, { pos: p.clone(), yaw: ship.yaw }, (x, z) => world.terrain.ground(x, z), Math.random, {
+        enc: new Encounter(def.drones, { pos: p.clone(), yaw: o.yaw }, ground, Math.random, {
           behavior: def.behavior,
           ceiling: def.ceiling,
           push: (x, z, y) => world.pushOut(x, z, y, 4),
