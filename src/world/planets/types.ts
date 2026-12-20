@@ -59,6 +59,8 @@ export interface PlanetDef {
     envIntensity: number; envFloor: number;
   };
   terrain: TerrainParams;
+  /** 'none'이면 지형 판을 짓지 않는다(extras가 바닥을 그림). 기본 'terrain'. */
+  ground?: 'terrain' | 'none';
   groundMaterial: MaterialId;
   rockMaterial: MaterialId;
   rockCount: number;

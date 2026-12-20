@@ -71,3 +71,86 @@ test('jungle flower stands clear of trunks', async () => {
   const { VERDANT_FLOWER } = await import('./jungle');
   for (const h of getPlanet('jungle')!.hazards!) expect(Math.hypot(VERDANT_FLOWER.x - h.x, VERDANT_FLOWER.z - h.z)).toBeGreaterThan(h.r + 6);
 });
+
+test('station is registered with bounds, arrival, the bay roof and tall towers', async () => {
+  const { BAY, CHASE_CEILING, HULL_RADIUS } = await import('./station');
+  const s = getPlanet('station')!;
+  expect(s.name).toBe('할로 정거장');
+  expect(s.ground).toBe('none');
+  expect(s.edge).toBe(HULL_RADIUS);
+  expect(s.bounds!).toBeGreaterThan(HULL_RADIUS);
+  expect(s.arrival).toBeDefined();
+  expect(Math.hypot(s.arrival![0], s.arrival![1])).toBeLessThan(HULL_RADIUS - 100);
+  expect(s.arrival![3]).toBeLessThanOrEqual(CHASE_CEILING);
+  expect(s.roofs).toEqual([BAY]);
+  expect(s.skyBodies.some((b) => b.ring)).toBe(true);
+  const towers = s.hazards!.filter((h) => h.height !== BAY.height);
+  expect(towers.length).toBeGreaterThanOrEqual(60);
+  expect(towers.length).toBeLessThanOrEqual(80);
+});
+
+test('towers taller than the chase ceiling and off the arrival point and bay mouth', async () => {
+  const { BAY, CHASE_CEILING, BAY_ENTRANCE } = await import('./station');
+  const s = getPlanet('station')!;
+  const [ax, az] = s.arrival!;
+  for (const h of s.hazards!.filter((t) => t.height !== BAY.height)) {
+    expect(h.height!, `tower ${h.x},${h.z}`).toBeGreaterThan(CHASE_CEILING + 10);
+    expect(h.r).toBeGreaterThanOrEqual(3);
+    expect(h.r).toBeLessThanOrEqual(8);
+    expect(Math.hypot(h.x - ax, h.z - az) - h.r).toBeGreaterThan(40);
+    expect(Math.hypot(h.x, h.z - BAY_ENTRANCE.z) - h.r).toBeGreaterThan(40);
+    // 격납고 직사각형과 겹치지 않음
+    expect(Math.abs(h.x) > BAY.w / 2 + h.r + 4 || Math.abs(h.z) > BAY.d / 2 + h.r + 4).toBe(true);
+  }
+});
+
+test('bay walls leave the entrance open and enclose the pad', async () => {
+  const { BAY, BAY_ENTRANCE } = await import('./station');
+  const s = getPlanet('station')!;
+  const walls = s.hazards!.filter((h) => h.height === BAY.height);
+  expect(walls.length).toBeGreaterThan(20);
+  // 입구 선 위는 비어 있다(우주선 폭 4.2 포함)
+  for (let x = -BAY_ENTRANCE.halfWidth; x <= BAY_ENTRANCE.halfWidth; x += 1) {
+    for (const w of walls) expect(Math.hypot(x - w.x, BAY_ENTRANCE.z - w.z), `wall ${w.x},${w.z} at x ${x}`).toBeGreaterThan(w.r + 4.2);
+  }
+  // 나머지 둘레는 틈이 없다: 둘레 위 어느 점이든 가장 가까운 벽 원 안
+  const hw = BAY.w / 2, hd = BAY.d / 2;
+  const perimeter: [number, number][] = [];
+  for (let x = -hw; x <= hw; x += 1) perimeter.push([x, -hd]);
+  for (let z = -hd; z <= hd; z += 1) perimeter.push([-hw, z], [hw, z]);
+  for (let x = -hw; x <= hw; x += 1) if (Math.abs(x) > BAY_ENTRANCE.halfWidth + 8) perimeter.push([x, hd]);
+  for (const [x, z] of perimeter) {
+    expect(walls.some((w) => Math.hypot(x - w.x, z - w.z) <= w.r), `gap at ${x},${z}`).toBe(true);
+  }
+  // 착륙장과 시작 위치는 벽에서 떨어져 있다
+  for (const w of walls) {
+    expect(Math.hypot(w.x, w.z) - w.r).toBeGreaterThan(16 + 4);
+    expect(Math.hypot(s.spawn.player[0] - w.x, s.spawn.player[1] - w.z)).toBeGreaterThan(w.r + 1);
+  }
+});
+
+test('a flight path exists from arrival to the bay mouth under the ceiling', async () => {
+  const { BAY, BAY_ENTRANCE } = await import('./station');
+  const s = getPlanet('station')!;
+  const towers = s.hazards!.filter((h) => h.height !== BAY.height);
+  const step = 10;
+  const key = (i: number, j: number) => `${i},${j}`;
+  const free = (x: number, z: number) =>
+    Math.hypot(x, z) < s.bounds! && towers.every((h) => Math.hypot(x - h.x, z - h.z) > h.r + 4);
+  const start: [number, number] = [Math.round(s.arrival![0] / step), Math.round(s.arrival![1] / step)];
+  const goal = key(0, Math.round((BAY_ENTRANCE.z + 25) / step));
+  const seen = new Set([key(...start)]);
+  const queue = [start];
+  let found = false;
+  while (queue.length) {
+    const [i, j] = queue.shift()!;
+    if (key(i, j) === goal) { found = true; break; }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj;
+      if (seen.has(key(ni, nj)) || !free(ni * step, nj * step)) continue;
+      seen.add(key(ni, nj));
+      queue.push([ni, nj]);
+    }
+  }
+  expect(found).toBe(true);
+});

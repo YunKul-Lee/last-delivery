@@ -35,8 +35,8 @@ export class PlanetScene {
     this.stars = this.buildStars();
     this.sun = this.buildLights();
     for (const body of def.skyBodies) this.buildSkyBody(body);
-    this.buildTerrain(terrain);
-    this.buildRocks(terrain);
+    if (def.ground !== 'none') this.buildTerrain(terrain);
+    if (def.rockCount > 0) this.buildRocks(terrain);
     this.buildPad();
     for (const f of def.facilities) {
       const b = buildFacility(f, terrain);

@@ -105,6 +105,16 @@ export const MATERIALS = {
   armorScientist: { color: 0xe6e8f0, roughness: 0.45, metalness: 0.1, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
   suitScientistAccent: { color: 0x7a5cc8, roughness: 0.5, metalness: 0.2 },
 
+  // ── station (할로 정거장) ─────────────────
+  hullPlate: { color: 0x7a818c, roughness: 0.6, metalness: 0.45, procedural: { kind: 'panels', repeat: [220, 220], normalScale: 0.7 } },
+  hullTrim: { color: 0x555b66, roughness: 0.55, metalness: 0.55, procedural: { kind: 'panelsFine', repeat: [2, 6], normalScale: 0.6 } },
+  neonPink: { color: 0x200814, roughness: 0.4, metalness: 0, emissive: 0xff3aa8, emissiveIntensity: 3 },
+  neonCyan: { color: 0x061a20, roughness: 0.4, metalness: 0, emissive: 0x30e8ff, emissiveIntensity: 2.6 },
+  armorBroker: { color: 0x3a3440, roughness: 0.5, metalness: 0.3, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitBrokerAccent: { color: 0xe0a030, roughness: 0.45, metalness: 0.4 },
+  hunterHull: { color: 0x1c1e24, roughness: 0.4, metalness: 0.85, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
+  hunterGlow: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xffa020, emissiveIntensity: 4 },
+
   // ── combat ───────────────────────────────
   droneHull: { color: 0x2a2d33, roughness: 0.45, metalness: 0.8, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   droneEye: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 4 },
