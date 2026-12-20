@@ -71,6 +71,14 @@ export interface PlanetDef {
    * height가 있으면 지면에서 그 높이까지 서 있는 기둥이라 낮게 나는 우주선도 밀어낸다(world.pushOut).
    */
   hazards?: { x: number; z: number; r: number; height?: number }[];
+  /** 워프 도착(airborne) 위치 [x, z, yaw, 지면 위 높이]. 없으면 spawn.ship 상공. */
+  arrival?: [number, number, number, number];
+  /** 비행 경계 반경(m, 원점 기준). 밖으로 나가면 밀려 돌아온다. */
+  bounds?: number;
+  /** 선체 가장자리 반경. 그 밖에는 착륙할 수 없고 걸어서 못 나간다. */
+  edge?: number;
+  /** 축 정렬 직사각형 지붕(중심·폭 x·깊이 z·지면 위 높이). 위·아래로 뚫고 지나갈 수 없고 위에 착륙할 수 없다. */
+  roofs?: { x: number; z: number; w: number; d: number; height: number }[];
   /** 이 행성에만 있는 요소(물, 오로라 등) */
   extras?: (ctx: ExtrasContext) => ExtrasHandle;
 }

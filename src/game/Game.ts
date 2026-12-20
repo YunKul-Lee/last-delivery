@@ -321,7 +321,10 @@ export class Game {
     this.runner?.setPlanet(def.id);
 
     if (arrival === 'airborne') {
-      this.ship.placeAirborne(sx, sz, syaw, PAD_TOP + ARRIVAL_HEIGHT);
+      if (def.arrival) {
+        const [ax, az, ayaw, ah] = def.arrival;
+        this.ship.placeAirborne(ax, az, ayaw, world.terrain.ground(ax, az) + ah);
+      } else this.ship.placeAirborne(sx, sz, syaw, PAD_TOP + ARRIVAL_HEIGHT);
       this.player.setVisible(false);
       this.mode = 'ship';
       this.cam.targetDistance = 22;
@@ -507,8 +510,11 @@ export class Game {
       this.shipCollider.x = sp.x;
       this.shipCollider.z = sp.z;
       this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider]);
-
       const pp = this.player.group.position;
+      const inside = world.clampToBounds(pp.x, pp.z, 1);
+      pp.x = inside.x;
+      pp.z = inside.z;
+
       const near = Math.hypot(pp.x - sp.x, pp.z - sp.z) < BOARD_RANGE && this.ship.state === 'landed';
       const point = this.storyPointNear();
       if (point) {

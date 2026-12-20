@@ -24,6 +24,8 @@ const NOZZLE_Z = -4.35;
 export class Ship {
   readonly group = new THREE.Group();
   readonly velocity = new THREE.Vector3();
+  /** 추격 중 천장(지면 위 m). null이면 제한 없음. Game이 켜고 끈다. */
+  ceiling: number | null = null;
   state: ShipState = 'landed';
   yaw = 0;
   /** 0 = 정지, 1 = 최대 추력 */
@@ -308,6 +310,28 @@ export class Ship {
     return this.velocity.length();
   }
 
+  /** 추격 천장에 닿아 있는지. */
+  get atCeiling() {
+    const p = this.group.position;
+    return this.ceiling != null && p.y >= world.terrain.ground(p.x, p.z) + this.ceiling - 0.5;
+  }
+
+  /** 위치를 보정 위치로 옮기고, 보정 방향으로 파고드는 수평 속도를 없앤다. */
+  private correct(out: { x: number; z: number }) {
+    const p = this.group.position;
+    const ox = out.x - p.x;
+    const oz = out.z - p.z;
+    const od = Math.hypot(ox, oz);
+    if (od <= 1e-6) return;
+    p.x = out.x;
+    p.z = out.z;
+    const into = (this.velocity.x * ox + this.velocity.z * oz) / od;
+    if (into < 0) {
+      this.velocity.x -= (into * ox) / od;
+      this.velocity.z -= (into * oz) / od;
+    }
+  }
+
   takeOff() {
     if (this.state === 'landed') this.state = 'takeoff';
   }
@@ -318,7 +342,7 @@ export class Ship {
     if (this.altitude > 14) return '고도가 너무 높습니다 — 14m 이하로 내려가세요';
     if (Math.hypot(this.velocity.x, this.velocity.z) > 18) return '속도를 줄이세요';
     const p = this.group.position;
-    if (world.landingBlocked(p.x, p.z, this.velocity.x, this.velocity.z)) return '착륙할 수 없는 지형입니다';
+    if (world.landingBlocked(p.x, p.z, this.velocity.x, this.velocity.z, p.y)) return '착륙할 수 없는 지형입니다';
     this.state = 'landing';
     return null;
   }
@@ -364,19 +388,24 @@ export class Ship {
         const want = fwd.multiplyScalar(ctrlY * max);
         want.y = ctrlV * CLIMB;
         this.velocity.lerp(want, ease(ctrlY !== 0 || ctrlV !== 0 ? 1.4 : 0.9));
+        const prevY = p.y;
         p.addScaledVector(this.velocity, dt);
-        // 거대 식물 줄기 아래로 낮게 날면 밀려난다. 밀린 쪽으로 파고드는 속도는 없애 떨림을 막는다.
-        const out = world.pushOut(p.x, p.z, p.y, 4);
-        const ox = out.x - p.x;
-        const oz = out.z - p.z;
-        const od = Math.hypot(ox, oz);
-        if (od > 1e-6) {
-          p.x = out.x;
-          p.z = out.z;
-          const into = (this.velocity.x * ox + this.velocity.z * oz) / od;
-          if (into < 0) {
-            this.velocity.x -= (into * ox) / od;
-            this.velocity.z -= (into * oz) / od;
+        // 높이 있는 막힌 원(줄기·탑) 아래로 낮게 날면 밀려나고, 비행 경계 밖이면 당겨진다.
+        // 밀린 쪽으로 파고드는 속도는 없애 떨림을 막는다.
+        this.correct(world.pushOut(p.x, p.z, p.y, 4));
+        this.correct(world.boundsPull(p.x, p.z, dt));
+        // 지붕은 위·아래로 뚫고 지나갈 수 없다
+        const ry = world.roofClamp(p.x, p.z, p.y, prevY, 3);
+        if (ry !== p.y) {
+          p.y = ry;
+          this.velocity.y = 0;
+        }
+        // 추격 중 천장: 위에 있으면 부드럽게 끌어내리고 더 오르지 못하게
+        if (this.ceiling != null) {
+          const top = world.terrain.ground(p.x, p.z) + this.ceiling;
+          if (p.y > top) {
+            p.y += (top - p.y) * ease(4);
+            this.velocity.y = Math.min(0, this.velocity.y);
           }
         }
         const floor = world.terrain.ground(p.x, p.z) + MIN_CLEAR;

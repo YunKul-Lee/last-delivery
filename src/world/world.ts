@@ -2,6 +2,10 @@ import { vela3 } from './planets/vela3';
 import type { PlanetDef } from './planets/types';
 import { makeTerrain, type Collider, type Terrain } from './terrain';
 
+function inRect(r: { x: number; z: number; w: number; d: number }, x: number, z: number) {
+  return Math.abs(x - r.x) <= r.w / 2 && Math.abs(z - r.z) <= r.d / 2;
+}
+
 /**
  * "지금 있는 행성"의 단일 창구. 캐릭터·우주선·카메라는 지형과 충돌체를 여기서만 읽는다.
  * 행성이 바뀌면 PlanetScene이 set()을 부른다.
@@ -14,7 +18,15 @@ export const world: {
   /** 지금 행성의 위험 지대(용암) 안인지. pad만큼 넓혀 본다(우주선 다리 폭 등). */
   inHazard(x: number, z: number, pad?: number): boolean;
   /** 착륙을 막을지: 지금 위치와, 착륙 중 미끄러져 닿을 곳(속도/3, Ship 착륙 감속 exp(-3t))을 우주선 폭만큼 넓혀 본다. */
-  landingBlocked(x: number, z: number, vx: number, vz: number): boolean;
+  landingBlocked(x: number, z: number, vx: number, vz: number, y?: number): boolean;
+  /** 지붕 직사각형 안이면 지붕의 원래 쪽(prevY 기준)에 머물게 높이를 자른다. */
+  roofClamp(x: number, z: number, y: number, prevY: number, clear: number): number;
+  /** 지붕 아래(직사각형 안, 지붕 높이 아래)인지. */
+  underRoof(x: number, z: number, y: number): boolean;
+  /** 비행 경계 밖이면 경계 쪽으로 당긴 위치. */
+  boundsPull(x: number, z: number, dt: number): { x: number; z: number };
+  /** 걷는 사람을 선체 가장자리(edge - pad) 안에 둔다. */
+  clampToBounds(x: number, z: number, pad: number): { x: number; z: number };
   /** 높이 있는 막힌 원(줄기) 아래에서 겹치면 pad만큼 넓힌 원 밖 가장 가까운 곳으로. 안 겹치면 그대로. */
   pushOut(x: number, z: number, y: number, pad: number): { x: number; z: number };
 } = {
@@ -29,8 +41,41 @@ export const world: {
   inHazard(x, z, pad = 0) {
     return (this.planet.hazards ?? []).some((h) => Math.hypot(x - h.x, z - h.z) < h.r + pad);
   },
-  landingBlocked(x, z, vx, vz) {
-    return this.inHazard(x, z, 4.2) || this.inHazard(x + vx / 3, z + vz / 3, 4.2);
+  landingBlocked(x, z, vx, vz, y) {
+    const tx = x + vx / 3, tz = z + vz / 3;
+    const edge = this.planet.edge;
+    if (edge != null && (Math.hypot(x, z) > edge - 4.2 || Math.hypot(tx, tz) > edge - 4.2)) return true;
+    if (y != null) {
+      for (const r of this.planet.roofs ?? []) {
+        if (inRect(r, x, z) && y > this.terrain.height(r.x, r.z) + r.height) return true;
+      }
+    }
+    return this.inHazard(x, z, 4.2) || this.inHazard(tx, tz, 4.2);
+  },
+  roofClamp(x, z, y, prevY, clear) {
+    for (const r of this.planet.roofs ?? []) {
+      if (!inRect(r, x, z)) continue;
+      const top = this.terrain.height(r.x, r.z) + r.height;
+      y = prevY >= top ? Math.max(y, top + clear) : Math.min(y, top - clear);
+    }
+    return y;
+  },
+  underRoof(x, z, y) {
+    return (this.planet.roofs ?? []).some((r) => inRect(r, x, z) && y < this.terrain.height(r.x, r.z) + r.height);
+  },
+  boundsPull(x, z, dt) {
+    const b = this.planet.bounds;
+    const d = Math.hypot(x, z);
+    if (b == null || d <= b) return { x, z };
+    const k = (b + (d - b) * Math.exp(-3 * dt)) / d;
+    return { x: x * k, z: z * k };
+  },
+  clampToBounds(x, z, pad) {
+    const e = this.planet.edge;
+    const d = Math.hypot(x, z);
+    if (e == null || d <= e - pad) return { x, z };
+    const k = (e - pad) / d;
+    return { x: x * k, z: z * k };
   },
   pushOut(x, z, y, pad) {
     // 줄기끼리는 멀리 떨어져 있지만, 밀린 곳이 다른 줄기에 걸릴 수 있어 두 번 본다

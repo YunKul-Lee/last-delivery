@@ -67,3 +67,59 @@ test('landingBlocked refuses landing on a trunk', async () => {
   expect(world.landingBlocked(0, 0, 0, 0)).toBe(false);
   world.set(vela3, []);
 });
+
+const boxed = { ...vela3, bounds: 500, edge: 450, roofs: [{ x: 0, z: 0, w: 80, d: 70, height: 28 }] };
+
+test('roofClamp keeps the ship on its side of the roof', () => {
+  world.set(boxed, []);
+  expect(world.roofClamp(0, 0, 30, 20, 3)).toBeLessThanOrEqual(25);
+  expect(world.roofClamp(0, 0, 25, 40, 3)).toBeGreaterThanOrEqual(31);
+  expect(world.roofClamp(60, 0, 30, 20, 3)).toBe(30);
+  world.set(vela3, []);
+  expect(world.roofClamp(0, 0, 30, 20, 3)).toBe(30);
+});
+
+test('underRoof is true only inside the rectangle and below the roof', () => {
+  world.set(boxed, []);
+  expect(world.underRoof(10, 10, 5)).toBe(true);
+  expect(world.underRoof(10, 10, 35)).toBe(false);
+  expect(world.underRoof(45, 0, 5)).toBe(false);
+  expect(world.underRoof(0, 40, 5)).toBe(false);
+  world.set(vela3, []);
+});
+
+test('landingBlocked refuses landing on top of a roof, allows the deck under it', () => {
+  world.set(boxed, []);
+  expect(world.landingBlocked(0, 0, 0, 0, 35)).toBe(true);
+  expect(world.landingBlocked(0, 0, 0, 0, 10)).toBe(false);
+  expect(world.landingBlocked(0, 0, 0, 0)).toBe(false);
+  world.set(vela3, []);
+});
+
+test('landingBlocked refuses landing beyond the hull edge', () => {
+  world.set(boxed, []);
+  expect(world.landingBlocked(460, 0, 0, 0)).toBe(true);
+  expect(world.landingBlocked(447, 0, 0, 0)).toBe(true);
+  expect(world.landingBlocked(400, 0, 0, 0)).toBe(false);
+  world.set(vela3, []);
+});
+
+test('boundsPull pulls back from outside the bounds only', () => {
+  world.set(boxed, []);
+  const p = world.boundsPull(600, 0, 1 / 60);
+  expect(p.x).toBeLessThan(600);
+  expect(p.x).toBeGreaterThan(500);
+  expect(p.z).toBeCloseTo(0, 9);
+  expect(world.boundsPull(100, 0, 1 / 60)).toEqual({ x: 100, z: 0 });
+  world.set(vela3, []);
+  expect(world.boundsPull(600, 0, 1 / 60)).toEqual({ x: 600, z: 0 });
+});
+
+test('clampToBounds keeps walkers inside edge - pad', () => {
+  world.set(boxed, []);
+  const c = world.clampToBounds(500, 0, 1);
+  expect(Math.hypot(c.x, c.z)).toBeCloseTo(449, 6);
+  expect(world.clampToBounds(100, 50, 1)).toEqual({ x: 100, z: 50 });
+  world.set(vela3, []);
+  expect(world.clampToBounds(5000, 0, 1)).toEqual({ x: 5000, z: 0 });
+});
