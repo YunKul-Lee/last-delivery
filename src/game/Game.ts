@@ -520,7 +520,8 @@ export class Game {
       this.shipCollider.z = sp.z;
       this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider]);
       const pp = this.player.group.position;
-      const inside = world.clampToBounds(pp.x, pp.z, 1);
+      const bounded = world.clampToBounds(pp.x, pp.z, 1);
+      const inside = world.clampToDecks(bounded.x, bounded.z, 0.6);
       pp.x = inside.x;
       pp.z = inside.z;
 

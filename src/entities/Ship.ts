@@ -342,6 +342,7 @@ export class Ship {
     if (this.altitude > 14) return '고도가 너무 높습니다 — 14m 이하로 내려가세요';
     if (Math.hypot(this.velocity.x, this.velocity.z) > 18) return '속도를 줄이세요';
     const p = this.group.position;
+    if (world.overWater(p.x, p.z, this.velocity.x, this.velocity.z)) return '물 위에는 착륙할 수 없습니다';
     if (world.landingBlocked(p.x, p.z, this.velocity.x, this.velocity.z, p.y)) return '착륙할 수 없는 지형입니다';
     this.state = 'landing';
     return null;

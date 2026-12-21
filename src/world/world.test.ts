@@ -123,3 +123,48 @@ test('clampToBounds keeps walkers inside edge - pad', () => {
   world.set(vela3, []);
   expect(world.clampToBounds(5000, 0, 1)).toEqual({ x: 5000, z: 0 });
 });
+
+const decked = { ...vela3, decks: [{ x: 0, z: 0, w: 40, d: 40 }, { x: 30, z: 0, w: 24, d: 6 }] };
+
+test('onDeck respects the pad and is always true without decks', () => {
+  world.set(decked, []);
+  expect(world.onDeck(0, 0, 4.2)).toBe(true);
+  expect(world.onDeck(15, 0, 4.2)).toBe(true);
+  expect(world.onDeck(19, 0, 4.2)).toBe(false);
+  expect(world.onDeck(19, 0, 0.6)).toBe(true);
+  expect(world.onDeck(0, 19, 4.2)).toBe(false);
+  world.set(vela3, []);
+  expect(world.onDeck(500, 500, 4.2)).toBe(true);
+});
+
+test('landingBlocked refuses water, allows the deck', () => {
+  world.set(decked, []);
+  expect(world.landingBlocked(0, 0, 0, 0)).toBe(false);
+  expect(world.landingBlocked(0, 60, 0, 0)).toBe(true);
+  expect(world.landingBlocked(0, 15, 0, 30, 0)).toBe(true);
+  world.set(vela3, []);
+});
+
+test('overWater is false on planets without decks', () => {
+  world.set(vela3, []);
+  expect(world.overWater(900, 900, 0, 0)).toBe(false);
+  world.set(decked, []);
+  expect(world.overWater(0, 60, 0, 0)).toBe(true);
+  expect(world.overWater(0, 0, 0, 0)).toBe(false);
+  world.set(vela3, []);
+});
+
+test('clampToDecks keeps walkers on decks and lets them cross the bridge', () => {
+  world.set(decked, []);
+  expect(world.clampToDecks(0, 25, 0.6)).toEqual({ x: 0, z: 19.4 });
+  expect(world.clampToDecks(30, 0, 0.6)).toEqual({ x: 30, z: 0 });
+  expect(world.clampToDecks(30, 5, 0.6).z).toBeCloseTo(2.4, 6);
+  let p = { x: 20, z: 0 };
+  for (let x = 20; x <= 41; x += 0.5) {
+    p = world.clampToDecks(x, p.z, 0.6);
+    expect(p.z).toBe(0);
+    expect(p.x).toBe(x);
+  }
+  world.set(vela3, []);
+  expect(world.clampToDecks(900, 900, 0.6)).toEqual({ x: 900, z: 900 });
+});

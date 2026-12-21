@@ -27,6 +27,12 @@ export const world: {
   boundsPull(x: number, z: number, dt: number): { x: number; z: number };
   /** 걷는 사람을 선체 가장자리(edge - pad) 안에 둔다. */
   clampToBounds(x: number, z: number, pad: number): { x: number; z: number };
+  /** 갑판이 없으면 true. 어느 갑판을 사방 pad만큼 줄인 안이면 true. */
+  onDeck(x: number, z: number, pad: number): boolean;
+  /** 갑판이 있는 행성에서 지금 위치나 착륙 중 미끄러져 닿을 곳이 우주선 폭만큼 갑판 위가 아니면 true(물 위). */
+  overWater(x: number, z: number, vx: number, vz: number): boolean;
+  /** 걷는 사람을 갑판(pad만큼 줄인) 위에 둔다: 밖이면 가장 가까운 갑판 위 가장 가까운 점. */
+  clampToDecks(x: number, z: number, pad: number): { x: number; z: number };
   /** 높이 있는 막힌 원(줄기) 아래에서 겹치면 pad만큼 넓힌 원 밖 가장 가까운 곳으로. 안 겹치면 그대로. */
   pushOut(x: number, z: number, y: number, pad: number): { x: number; z: number };
 } = {
@@ -42,6 +48,7 @@ export const world: {
     return (this.planet.hazards ?? []).some((h) => Math.hypot(x - h.x, z - h.z) < h.r + pad);
   },
   landingBlocked(x, z, vx, vz, y) {
+    if (this.overWater(x, z, vx, vz)) return true;
     const tx = x + vx / 3, tz = z + vz / 3;
     const edge = this.planet.edge;
     if (edge != null && (Math.hypot(x, z) > edge - 4.2 || Math.hypot(tx, tz) > edge - 4.2)) return true;
@@ -76,6 +83,33 @@ export const world: {
     if (e == null || d <= e - pad) return { x, z };
     const k = (e - pad) / d;
     return { x: x * k, z: z * k };
+  },
+  onDeck(x, z, pad) {
+    const decks = this.planet.decks;
+    if (!decks) return true;
+    return decks.some((r) => Math.abs(x - r.x) <= r.w / 2 - pad && Math.abs(z - r.z) <= r.d / 2 - pad);
+  },
+  overWater(x, z, vx, vz) {
+    if (!this.planet.decks) return false;
+    return !this.onDeck(x, z, 4.2) || !this.onDeck(x + vx / 3, z + vz / 3, 4.2);
+  },
+  clampToDecks(x, z, pad) {
+    const decks = this.planet.decks;
+    if (!decks || this.onDeck(x, z, pad)) return { x, z };
+    let best = { x, z };
+    let bestD = Infinity;
+    for (const r of decks) {
+      const hw = r.w / 2 - pad, hd = r.d / 2 - pad;
+      if (hw < 0 || hd < 0) continue;
+      const cx = Math.min(r.x + hw, Math.max(r.x - hw, x));
+      const cz = Math.min(r.z + hd, Math.max(r.z - hd, z));
+      const d = Math.hypot(x - cx, z - cz);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: cx, z: cz };
+      }
+    }
+    return best;
   },
   pushOut(x, z, y, pad) {
     // 줄기끼리는 멀리 떨어져 있지만, 밀린 곳이 다른 줄기에 걸릴 수 있어 두 번 본다

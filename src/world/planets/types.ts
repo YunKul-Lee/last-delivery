@@ -81,6 +81,8 @@ export interface PlanetDef {
   edge?: number;
   /** 축 정렬 직사각형 지붕(중심·폭 x·깊이 z·지면 위 높이). 위·아래로 뚫고 지나갈 수 없고 위에 착륙할 수 없다. */
   roofs?: { x: number; z: number; w: number; d: number; height: number }[];
+  /** 걷기·착륙할 수 있는 갑판(축 정렬 직사각형: 중심·폭 x·깊이 z)의 합. 없으면 제한 없음. 밖은 물. */
+  decks?: { x: number; z: number; w: number; d: number }[];
   /** 이 행성에만 있는 요소(물, 오로라 등) */
   extras?: (ctx: ExtrasContext) => ExtrasHandle;
 }
