@@ -154,3 +154,71 @@ test('a flight path exists from arrival to the bay mouth under the ceiling', asy
   }
   expect(found).toBe(true);
 });
+
+test('ocean is registered with decks, arrival and bounds', () => {
+  const o = getPlanet('ocean')!;
+  expect(o).toBeDefined();
+  expect(o.name).toBe('탈라사');
+  expect(o.subtitle).toBe('수상 도시 마레 · 폭풍 경보');
+  expect(o.ground).toBe('none');
+  expect(o.decks!.length).toBeGreaterThanOrEqual(4);
+  expect(o.bounds).toBe(1600);
+  expect(o.arrival).toBeDefined();
+});
+
+test('the pad deck covers the landing pad', async () => {
+  const { world } = await import('../world');
+  world.set(getPlanet('ocean')!, []);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    expect(world.onDeck(Math.cos(a) * 25, Math.sin(a) * 25, 4.2)).toBe(true);
+  }
+  world.set(getPlanet('vela3')!, []);
+});
+
+test('decks are connected for walkers', async () => {
+  const { world } = await import('../world');
+  const { SALVAGER_SPOT, CONTAINER_SPOT } = await import('./ocean');
+  const o = getPlanet('ocean')!;
+  world.set(o, []);
+  const key = (x: number, z: number) => `${x},${z}`;
+  const seen = new Set<string>([key(0, 0)]);
+  const queue: [number, number][] = [[0, 0]];
+  while (queue.length) {
+    const [x, z] = queue.pop()!;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (Math.abs(nx) > 400 || Math.abs(nz) > 400 || seen.has(key(nx, nz)) || !world.onDeck(nx, nz, 0.6)) continue;
+      seen.add(key(nx, nz));
+      queue.push([nx, nz]);
+    }
+  }
+  const reach = (x: number, z: number) => seen.has(key(Math.round(x), Math.round(z)));
+  for (const d of o.decks!) expect(reach(d.x, d.z)).toBe(true);
+  expect(reach(SALVAGER_SPOT.x, SALVAGER_SPOT.z)).toBe(true);
+  expect(reach(CONTAINER_SPOT.x, CONTAINER_SPOT.z)).toBe(true);
+  world.set(getPlanet('vela3')!, []);
+});
+
+test('wreck is over open water, inside the bounds, 800–1100 m from the pad', async () => {
+  const { world } = await import('../world');
+  const { WRECK } = await import('./ocean');
+  const o = getPlanet('ocean')!;
+  world.set(o, []);
+  expect(world.onDeck(WRECK.x, WRECK.z, -30)).toBe(false);
+  const d = Math.hypot(WRECK.x, WRECK.z);
+  expect(d).toBeGreaterThanOrEqual(800);
+  expect(d).toBeLessThanOrEqual(1100);
+  expect(d).toBeLessThan(o.bounds! - 100);
+  world.set(getPlanet('vela3')!, []);
+});
+
+test('ocean spawn and arrival are valid', async () => {
+  const { world } = await import('../world');
+  const o = getPlanet('ocean')!;
+  world.set(o, []);
+  expect(world.onDeck(o.spawn.player[0], o.spawn.player[1], 0.6)).toBe(true);
+  expect(Math.hypot(o.spawn.player[0], o.spawn.player[1])).toBeGreaterThan(8);
+  expect(Math.hypot(o.arrival![0], o.arrival![1])).toBeLessThan(o.bounds!);
+  world.set(getPlanet('vela3')!, []);
+});

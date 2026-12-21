@@ -115,6 +115,17 @@ export const MATERIALS = {
   hunterHull: { color: 0x1c1e24, roughness: 0.4, metalness: 0.85, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   hunterGlow: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xffa020, emissiveIntensity: 4 },
 
+  // ── ocean (탈라사) ───────────────────────
+  deckWood: { color: 0x4a3e32, roughness: 0.85, metalness: 0.05, procedural: { kind: 'panels', repeat: [12, 12], normalScale: 0.6 } },
+  deckMetal: { color: 0x4c545c, roughness: 0.5, metalness: 0.6, procedural: { kind: 'panelsFine', repeat: [6, 6], normalScale: 0.6 } },
+  piling: { color: 0x2e3236, roughness: 0.8, metalness: 0.3 },
+  shackWall: { color: 0x5a6670, roughness: 0.75, metalness: 0.35, procedural: { kind: 'panelsFine', repeat: [2, 1], normalScale: 0.7 } },
+  windowGlow: { color: 0x201408, roughness: 0.5, metalness: 0, emissive: 0xffb46a, emissiveIntensity: 2.2 },
+  wreckHull: { color: 0x3a2c24, roughness: 0.8, metalness: 0.5, procedural: { kind: 'panels', repeat: [3, 3], normalScale: 0.9 } },
+  buoy: { color: 0x401010, roughness: 0.5, metalness: 0.1, emissive: 0xff3020, emissiveIntensity: 2 },
+  armorSalvager: { color: 0xd8b030, roughness: 0.55, metalness: 0.1, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitSalvagerAccent: { color: 0x2a3a48, roughness: 0.6, metalness: 0.2 },
+
   // ── combat ───────────────────────────────
   droneHull: { color: 0x2a2d33, roughness: 0.45, metalness: 0.8, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   droneEye: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 4 },

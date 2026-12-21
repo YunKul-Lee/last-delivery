@@ -59,7 +59,7 @@ export class PlanetScene {
       const s = Math.sin(t * b.speed + b.phase);
       b.mat.emissiveIntensity = b.hard ? (s > 0.6 ? b.base : 0.05) : b.base * (0.35 + 0.65 * (0.5 + 0.5 * s));
     }
-    this.extras?.update?.(t);
+    this.extras?.update?.(t, camera);
   }
 
   dispose() {

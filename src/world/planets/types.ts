@@ -38,7 +38,8 @@ export interface ExtrasContext {
 }
 
 export interface ExtrasHandle {
-  update?(t: number): void;
+  /** camera: 카메라를 따라다니는 요소(바다·비)용. */
+  update?(t: number, camera?: THREE.Camera): void;
   dispose?(): void;
 }
 
