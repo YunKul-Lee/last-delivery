@@ -222,3 +222,22 @@ test('ocean spawn and arrival are valid', async () => {
   expect(Math.hypot(o.arrival![0], o.arrival![1])).toBeLessThan(o.bounds!);
   world.set(getPlanet('vela3')!, []);
 });
+
+test('walkers can stroll from the pad deck to every dock across the bridges', async () => {
+  const { world } = await import('../world');
+  const o = getPlanet('ocean')!;
+  world.set(o, []);
+  const docks = o.decks!.filter((d) => Math.min(d.w, d.d) > 8 && (d.x !== 0 || d.z !== 0));
+  for (const d of docks) {
+    // 다리 축을 따라 0.1m씩(한 프레임 걸음보다 작게) 걸으며 매번 갑판 안으로 붙든다
+    let p = Math.abs(d.x) > Math.abs(d.z) ? { x: 0, z: d.z } : { x: d.x, z: 0 };
+    for (let i = 0; i < 2000; i++) {
+      const dx = d.x - p.x, dz = d.z - p.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.1) break;
+      p = world.clampToDecks(p.x + (dx / len) * 0.1, p.z + (dz / len) * 0.1, 0.6);
+    }
+    expect(Math.hypot(p.x - d.x, p.z - d.z), `dock @${d.x},${d.z} stuck at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBeLessThan(0.5);
+  }
+  world.set(getPlanet('vela3')!, []);
+});
