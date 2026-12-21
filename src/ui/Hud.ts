@@ -83,6 +83,17 @@ export class Hud {
     this.objDist.textContent = distanceM == null ? '' : `${Math.round(distanceM)} m`;
   }
 
+  /** 목표 줄 아래 작은 진행 막대(인양). label이 null이면 숨김. ok면 막대 색이 바뀐다. */
+  setGauge(label: string | null, value: number, hint = '', ok = false) {
+    const el = $('gauge');
+    el.hidden = !label;
+    if (!label) return;
+    $('gauge-label').textContent = label;
+    $('gauge-fill').style.width = `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+    $('gauge-hint').textContent = hint;
+    el.classList.toggle('ok', ok);
+  }
+
   /** 나침반 띠 위 목표 방향 표시. 방위는 update()의 headingDeg와 같은 기준. null이면 숨김. faint면 흐리게(숨은 지점). */
   setTarget(bearingDeg: number | null, faint = false) {
     this.targetBearing = bearingDeg;

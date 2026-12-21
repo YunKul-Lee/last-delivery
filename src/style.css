@@ -271,3 +271,12 @@ body.screen-open #dialogue, body.screen-open #hud, body.screen-open #touch-ui { 
 body.in-combat.mode-ship #btn-fire { display: block; }
 body.map-open #lock, body.map-open #offscreen, body.screen-open #defeat { display: none; }
 @media (max-width: 600px) { #combat-hud { width: 150px; } }
+#gauge { margin-top: 8px; width: 190px; }
+#gauge[hidden] { display: none; }
+#gauge .bar { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
+#gauge .bar span { width: 28px; }
+#gauge .bar i { flex: 1; height: 6px; background: rgba(10, 30, 45, 0.6); border: 1px solid var(--hud-dim); overflow: hidden; }
+#gauge .bar b { display: block; height: 100%; width: 0; background: #ffb054; box-shadow: 0 0 6px #ffb054; transition: width 0.1s; }
+#gauge.ok .bar b { background: #5ff3ff; box-shadow: 0 0 6px #5ff3ff; }
+#gauge small { display: block; margin-top: 3px; font-size: 11px; color: var(--hud-dim); }
+@media (max-width: 600px) { #gauge { width: 150px; } }

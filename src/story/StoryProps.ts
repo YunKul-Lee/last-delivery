@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MaterialId } from '../assets/manifest';
 import { mesh, recolor } from '../assets/materials';
 import { Player } from '../entities/Player';
+import { SEA_LEVEL } from '../world/planets/oceanLayout';
 import { world } from '../world/world';
 import type { PointDef, PropKind } from './types';
 
@@ -81,7 +82,7 @@ export class StoryProps {
     }
     for (const p of points) {
       if (this.live.has(p.id)) continue;
-      const obj = p.prop === 'npc' ? this.npc(p).group : this.build(p.prop);
+      const obj = p.prop === 'npc' ? this.npc(p).group : this.build(p.prop, p.radius);
       obj.position.set(p.x, world.terrain.ground(p.x, p.z), p.z);
       if (p.prop === 'npc') this.npc(p).placeAt(p.x, p.z, Math.PI);
       this.group.add(obj);
@@ -128,7 +129,15 @@ export class StoryProps {
     return g;
   }
 
-  private build(kind: PropKind): THREE.Object3D {
+  /** 인양 원 색: 조건을 만족하는 동안 청록. */
+  setWreckOk(ok: boolean) {
+    for (const obj of this.live.values()) {
+      const okRing = obj.userData.okRing as THREE.Object3D | undefined;
+      if (okRing) okRing.visible = ok;
+    }
+  }
+
+  private build(kind: PropKind, radius = 1): THREE.Object3D {
     const g = new THREE.Group();
     switch (kind) {
       case 'crate': {
@@ -154,6 +163,16 @@ export class StoryProps {
         const screen = this.geo('termScreen', () => new THREE.PlaneGeometry(0.42, 0.3).rotateX(-0.6));
         g.add(mesh(screen, 'terminalScreen', { pos: [0, 1.05, 0.12], shadow: false }));
         g.add(mesh(this.geo('termBase', () => new THREE.BoxGeometry(0.75, 0.08, 0.6)), 'structMetal', { pos: [0, 0.04, 0] }));
+        break;
+      }
+      case 'wreck': {
+        // 수면 위 빛 고리(반경 = 지점 radius). 바닥(0)보다 낮은 수면에 맞춘다.
+        const ring = this.geo(`wreckRing${radius}`, () => new THREE.RingGeometry(radius - 0.6, radius, 64).rotateX(-Math.PI / 2));
+        g.add(mesh(ring, 'padWarn', { pos: [0, SEA_LEVEL + 0.6, 0], shadow: false }));
+        const okRing = mesh(ring, 'neonCyan', { pos: [0, SEA_LEVEL + 0.65, 0], shadow: false });
+        okRing.visible = false;
+        g.userData.okRing = okRing;
+        g.add(okRing);
         break;
       }
       case 'relay': {

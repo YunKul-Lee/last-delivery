@@ -9,6 +9,7 @@ const PILE_GAP = 9;
 const PILE_DEPTH = 14;
 const POST_GAP = 3;
 const RAIL_H = 1.1;
+const LAMP_H = 6;
 
 type Rect = { x: number; z: number; w: number; d: number };
 
@@ -128,11 +129,15 @@ export function floatingCity({ group }: ExtrasContext): ExtrasHandle {
     }
     group.add(shack);
   }
-  // 따뜻한 갑판 등 몇 개(그림자 없음)
-  for (const [x, z] of [[-80, 10], [80, 8], [0, -82]] as const) {
-    const lamp = new THREE.PointLight(0xffb070, 900, 40, 2);
-    lamp.position.set(x, 5, z);
-    group.add(lamp);
+  // 따뜻한 갑판 등 몇 개(기둥 + 전구, 그림자 없음). 가까이 서도 블룸이 터지지 않게 세기를 낮게.
+  for (const [x, z] of [[-64, -10], [96, 16], [-18, -70]] as const) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, LAMP_H, 6), getMaterial('piling'));
+    pole.position.set(x, LAMP_H / 2, z);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), getMaterial('windowGlow'));
+    bulb.position.set(x, LAMP_H, z);
+    const lamp = new THREE.PointLight(0xffb070, 140, 30, 2);
+    lamp.position.set(x, LAMP_H - 0.4, z);
+    group.add(pole, bulb, lamp);
   }
 
   // ── 계류된 작은 배(물결 따라 흔들림)

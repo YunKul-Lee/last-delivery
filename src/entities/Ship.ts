@@ -26,12 +26,21 @@ export class Ship {
   readonly velocity = new THREE.Vector3();
   /** 추격 중 천장(지면 위 m). null이면 제한 없음. Game이 켜고 끈다. */
   ceiling: number | null = null;
+  /** 바람에 밀리는 속도(m/s, 수평). 인양 중 돌풍. Game이 켜고 끈다. */
+  readonly drift = new THREE.Vector3();
   state: ShipState = 'landed';
   yaw = 0;
   /** 0 = 정지, 1 = 최대 추력 */
   thrust = 0;
 
   private body = new THREE.Group();
+  /** 인양: 윈치 줄 + 컨테이너(group 기준, 기수 방향과 무관하게 아래로). */
+  private cargo = new THREE.Group();
+  private cable: THREE.Mesh;
+  private crate: THREE.Group;
+  private cargoMode: 'none' | 'winch' | 'carry' = 'none';
+  private cargoLift = 0;
+  private cargoWater = 0;
   private legs: THREE.Group[] = [];
   private glows: THREE.Sprite[] = [];
   private plumes: THREE.Mesh[] = [];
@@ -53,6 +62,12 @@ export class Ship {
     this.body.position.y = BODY_Y;
     this.body.rotation.order = 'YXZ';
     this.group.add(this.body);
+    this.cable = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).translate(0, -0.5, 0), 'structMetal');
+    this.crate = new THREE.Group();
+    this.crate.add(mesh(new THREE.BoxGeometry(1.8, 1.3, 2.6), 'crateBody'), mesh(new THREE.BoxGeometry(1.84, 0.12, 2.64), 'crateTrim', { pos: [0, 0.5, 0] }));
+    this.cargo.add(this.cable, this.crate);
+    this.cargo.visible = false;
+    this.group.add(this.cargo);
   }
 
   // ───────────────────────────────────────── model
@@ -332,6 +347,27 @@ export class Ship {
     }
   }
 
+  /** 인양 연출. winch: lift(0~1)만큼 수면(waterY, 월드 높이)에서 끌어올리는 중, carry: 아래에 매달림. */
+  setCargo(mode: 'none' | 'winch' | 'carry', lift = 0, waterY = 0) {
+    this.cargoMode = mode;
+    this.cargoLift = lift;
+    this.cargoWater = waterY;
+    this.cargo.visible = mode !== 'none';
+  }
+
+  private updateCargo() {
+    if (this.cargoMode === 'none') return;
+    const p = this.group.position;
+    const top = BODY_Y - 0.6;
+    const hang = -4;
+    const floor = world.terrain.ground(p.x, p.z) - p.y + 0.65; // 갑판 위에선 컨테이너가 바닥에 얹힘
+    const water = this.cargoWater - p.y;
+    const y = this.cargoMode === 'winch' ? water + (hang - water) * this.cargoLift : Math.max(hang, floor);
+    this.crate.position.y = y;
+    this.cable.position.y = top;
+    this.cable.scale.y = Math.max(0.01, top - y - 0.65);
+  }
+
   takeOff() {
     if (this.state === 'landed') this.state = 'takeoff';
   }
@@ -391,6 +427,8 @@ export class Ship {
         this.velocity.lerp(want, ease(ctrlY !== 0 || ctrlV !== 0 ? 1.4 : 0.9));
         const prevY = p.y;
         p.addScaledVector(this.velocity, dt);
+        p.x += this.drift.x * dt;
+        p.z += this.drift.z * dt;
         // 높이 있는 막힌 원(줄기·탑) 아래로 낮게 날면 밀려나고, 비행 경계 밖이면 당겨진다.
         // 밀린 쪽으로 파고드는 속도는 없애 떨림을 막는다.
         this.correct(world.pushOut(p.x, p.z, p.y, 4));
@@ -435,6 +473,8 @@ export class Ship {
         break;
       }
     }
+
+    this.updateCargo();
 
     // 자세 연출: 선회 시 롤, 상승/하강 시 피치, 공중에선 미세한 흔들림
     const airborne = this.state !== 'landed';

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CombatView } from '../combat/CombatView';
 import { Encounter } from '../combat/Encounter';
 import { chaseOrigin, holdForChaseIntro } from './chase';
+import { gust, GUST_PERIOD, GUST_SPEED, salvageTick } from './salvage';
 import { FollowCamera } from '../core/FollowCamera';
 import { Renderer } from '../core/Renderer';
 import { Player } from '../entities/Player';
@@ -24,6 +25,7 @@ import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
 import { PlanetScene } from '../world/PlanetScene';
 import { getPlanet, PLANETS, resolvePlanetId } from '../world/planets';
+import { SEA_LEVEL } from '../world/planets/oceanLayout';
 import { vela3 } from '../world/planets/vela3';
 import { PAD_TOP, type Collider } from '../world/terrain';
 import { world } from '../world/world';
@@ -38,6 +40,8 @@ const CEILING_TEXT = '정거장 교통 관제 구역 — 고도 제한';
 const CEILING_TOAST_GAP = 3;
 /** 1장을 마친 뒤 목표 줄에 계속 띄우는 안내 */
 const NO_STORY_TEXT = '다음 이야기는 준비 중';
+const SALVAGE_LABEL = '인양';
+const SALVAGE_HINT = '원 안에서 낮게 버티세요';
 /** 패배 연출(어두워짐) 시간 */
 const DEFEAT_SECONDS = 1.8;
 const SHAKE_SECONDS = 0.25;
@@ -128,6 +132,9 @@ export class Game {
   readonly combatHud = new CombatHud();
   combat: Combat | null = null;
   private ceilingToastAt = -Infinity;
+  private salvageGauge = 0;
+  /** 돌풍마다 한 번만 흔들기 위한 마지막 돌풍 주기 번호 */
+  private gustShaken = -1;
   private shake = 0;
   private ndc = new THREE.Vector3();
 
@@ -248,7 +255,7 @@ export class Game {
     const hidden = here?.id ? revealState(STORY.points.find((p) => p.id === here.id), revealDist, this.revealed) === 'faint' : false;
     this.props.sync(shownPoints(STORY.points, pid, active), hidden ? null : here);
     this.props.update(dt, now, this.focus);
-    this.player.setCarrying(runner.carrying);
+    this.player.setCarrying(runner.carrying && !runner.salvage); // 인양 컨테이너는 우주선에 매달린다
 
     if (runner.arc === null) {
       const next = runner.nextArc();
@@ -580,6 +587,8 @@ export class Game {
       this.hud.update(-THREE.MathUtils.radToDeg(this.cam.yaw), ship.altitude, ship.speed);
     }
 
+    this.updateSalvage(dt, now);
+
     // 비행 중엔 속도에 따라 시야각을 넓혀 속도감
     const fov = this.mode === 'ship' ? 60 + Math.min(18, this.ship.speed * 0.12) : 60;
     if (Math.abs(this.camera.fov - fov) > 0.05) {
@@ -599,6 +608,50 @@ export class Game {
     this.updateStory(dt, now);
     this.planet.update(now, this.camera, this.focus);
     this.renderer.render();
+  }
+
+  // ───────────────────────────────────────── 인양
+  /** 매 프레임: 인양 단계면 게이지·돌풍·윈치 연출, 아니면 모두 끈다(다른 행성·도보·끝난 뒤 돌풍 없음). */
+  private updateSalvage(dt: number, now: number) {
+    const ship = this.ship;
+    const sv = this.runner?.salvage;
+    const here = sv && sv.point.planet === this.planet.def.id ? sv : null;
+    let active = false;
+    let ok = false;
+    if (!here) this.salvageGauge = 0;
+    else if (!here.carrying && this.mode === 'ship' && ship.state === 'flying') {
+      const p = ship.group.position;
+      const r = salvageTick(this.salvageGauge, dt, {
+        dist: Math.hypot(p.x - here.point.x, p.z - here.point.z),
+        altitude: ship.altitude,
+        speed: Math.hypot(ship.velocity.x, ship.velocity.z),
+        radius: here.point.radius,
+      });
+      this.salvageGauge = r.gauge;
+      active = r.active;
+      ok = r.ok;
+      if (r.done) {
+        this.salvageGauge = 0;
+        this.emit({ type: 'salvaged', point: here.point.id });
+      }
+    }
+    // 돌풍: 인양 범위 안에서만. 세게 불 때 한 번 살짝 흔들어 알린다.
+    if (active) {
+      const g = gust(now);
+      const k = 1 - Math.exp(-2 * dt);
+      ship.drift.x += (g.x - ship.drift.x) * k;
+      ship.drift.z += (g.z - ship.drift.z) * k;
+      const period = Math.floor(now / GUST_PERIOD);
+      if (Math.hypot(g.x, g.z) > GUST_SPEED * 0.8 && period !== this.gustShaken) {
+        this.gustShaken = period;
+        this.shake = Math.max(this.shake, SHAKE_SECONDS * 0.6);
+      }
+    } else ship.drift.set(0, 0, 0);
+
+    const carrying = !!here?.carrying;
+    ship.setCargo(carrying ? 'carry' : active ? 'winch' : 'none', this.salvageGauge, SEA_LEVEL);
+    this.props.setWreckOk(ok);
+    this.hud.setGauge(active ? SALVAGE_LABEL : null, this.salvageGauge, SALVAGE_HINT, ok);
   }
 
   // ───────────────────────────────────────── 비행 전투
