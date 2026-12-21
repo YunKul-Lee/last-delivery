@@ -14,6 +14,7 @@ const LOOKS: Record<Look, Partial<Record<MaterialId, MaterialId>>> = {
   miner: { armorWhite: 'armorMiner', suitAccent: 'suitMinerAccent' },
   scientist: { armorWhite: 'armorScientist', suitAccent: 'suitScientistAccent' },
   broker: { armorWhite: 'armorBroker', suitAccent: 'suitBrokerAccent' },
+  salvager: { armorWhite: 'armorSalvager', suitAccent: 'suitSalvagerAccent' },
 };
 
 /** 목표 위치에 세우는 세로 빛기둥(가산 혼합, 위로 갈수록 옅어짐). */

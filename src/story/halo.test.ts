@@ -103,7 +103,7 @@ test.each(['deliver', 'expose', 'deal'])('play-through choosing %s leaves one le
   expect(STORY.clues.find((c) => c.id === 'bounty')!.name).toBe('레아의 현상금 수배서');
   expect(flags).toEqual(expect.arrayContaining(['done:station', 'done:arc:halo']));
   expect(r.arc).toBeNull();
-  expect(r.nextArc()).toBeNull();
+  expect(r.nextArc()?.id).toBe('thalassa');
 });
 
 test('haro line differs per choice', () => {

@@ -8,7 +8,7 @@ export interface Line {
   ifFlag?: string;
 }
 
-export type PropKind = 'crate' | 'dropzone' | 'terminal' | 'relay' | 'npc';
+export type PropKind = 'crate' | 'dropzone' | 'terminal' | 'relay' | 'npc' | 'wreck';
 
 export interface PointDef {
   id: string;
@@ -23,7 +23,7 @@ export interface PointDef {
   /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
   fixture?: boolean;
   /** npc 모습. 없으면 유나. */
-  look?: 'yuna' | 'miner' | 'scientist' | 'broker';
+  look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager';
   /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */
   revealAt?: number;
 }
@@ -36,7 +36,9 @@ export type Condition =
   | { kind: 'landOnPad'; planet: string }
   | { kind: 'defeat'; encounter: string; count: number }
   /** 교전에 쫓기다 그 행성 착륙장에 내리면 끝(추격). */
-  | { kind: 'escape'; encounter: string; planet: string };
+  | { kind: 'escape'; encounter: string; planet: string }
+  /** 지점 위에서 정지 비행으로 끌어올리면(salvaged) 들고, 그 행성 착륙장에 내리면 끝. 들고 있음은 저장하지 않는다. */
+  | { kind: 'salvage'; point: string; planet: string; carryText: string; liftLine: Line };
 
 export type ObjectiveStep = { id: string; kind: 'objective'; text: string; planet: string; condition: Condition };
 
@@ -91,7 +93,8 @@ export type GameEvent =
   | { type: 'reached'; point: string }
   | { type: 'interacted'; point: string }
   | { type: 'landed'; planet: string; x: number; z: number }
-  | { type: 'destroyed'; encounter: string };
+  | { type: 'destroyed'; encounter: string }
+  | { type: 'salvaged'; point: string };
 
 export type RunnerOutput =
   | { type: 'say'; lines: Line[] }

@@ -65,6 +65,13 @@ export class ScenarioRunner {
     }
     return null;
   }
+  /** 지금 단계가 인양이면 그 지점과 들고 있는지. */
+  get salvage(): { point: PointDef; carrying: boolean } | null {
+    const step = this.step;
+    if (!step || step.kind !== 'objective' || step.condition.kind !== 'salvage') return null;
+    const point = this.points.get(step.condition.point);
+    return point ? { point, carrying: this.holding } : null;
+  }
   get carrying() {
     return this.holding;
   }
@@ -129,7 +136,10 @@ export class ScenarioRunner {
     if (e.type === 'landed' && e.planet !== step.planet && !this.hasNewEvent(e.planet)) {
       out.push({ type: 'radio', line: { speaker: '하로', text: NO_CONTRACT } });
     }
-    if (this.satisfies(step.condition, e)) out.push(...this.advance(true));
+    const c = step.condition;
+    const lifting = c.kind === 'salvage' && !this.holding && e.type === 'salvaged' && e.point === c.point;
+    if (this.satisfies(c, e)) out.push(...this.advance(true));
+    else if (lifting && c.kind === 'salvage') out.push({ type: 'radio', line: c.liftLine });
     return out;
   }
 
@@ -163,7 +173,7 @@ export class ScenarioRunner {
     const step = this.step;
     if (!step || step.kind !== 'objective') return null;
     const c = step.condition;
-    if (c.kind === 'landOnPad' || c.kind === 'escape') return { id: null, planet: c.planet, x: 0, z: 0 };
+    if (c.kind === 'landOnPad' || c.kind === 'escape' || (c.kind === 'salvage' && this.holding)) return { id: null, planet: c.planet, x: 0, z: 0 };
     if (c.kind === 'defeat') return null;
     const id = c.kind === 'carry' ? (this.holding ? c.to : c.from) : c.point;
     const p = this.points.get(id);
@@ -174,6 +184,7 @@ export class ScenarioRunner {
     const step = this.step;
     if (!step || step.kind !== 'objective') return null;
     const c = step.condition;
+    if (c.kind === 'salvage' && this.holding) return c.carryText;
     return c.kind === 'carry' || c.kind === 'defeat' ? `${step.text} (${this.moved}/${c.count})` : step.text;
   }
 
@@ -206,6 +217,8 @@ export class ScenarioRunner {
       case 'defeat':
       case 'escape':
         return [];
+      case 'salvage':
+        return this.holding ? [] : [c.point];
       default:
         return [c.point];
     }
@@ -235,6 +248,12 @@ export class ScenarioRunner {
       case 'defeat':
         if (e.type === 'destroyed' && e.encounter === c.encounter) this.moved++;
         return this.moved >= c.count;
+      case 'salvage':
+        if (e.type === 'salvaged' && e.point === c.point) {
+          this.holding = true;
+          return false;
+        }
+        return this.holding && e.type === 'landed' && e.planet === c.planet && Math.hypot(e.x, e.z) <= PAD_LAND_RADIUS;
     }
   }
 

@@ -423,3 +423,55 @@ test('upcomingObjective looks past say steps', () => {
   r.handle({ type: 'landed', planet: 'station', x: 0, z: 0 });
   expect(r.upcomingObjective()).toBeNull();
 });
+
+const salvageMini: Scenario = {
+  encounters: [],
+  clues: [],
+  points: [{ id: 'wreck', planet: 'ocean', x: 700, z: -700, radius: 12, prompt: '인양', prop: 'wreck' }],
+  arcs: [{ id: 'sv', planet: 'ocean', requires: [], steps: [
+    { id: 'sv-lift', kind: 'objective', text: '인양하세요', planet: 'ocean',
+      condition: { kind: 'salvage', point: 'wreck', planet: 'ocean', carryText: '가져가세요', liftLine: { speaker: '하로', text: '올라왔어요!' } } },
+    { id: 'sv-end', kind: 'end' },
+  ] }],
+};
+
+test('salvage: lifting holds the container, landing on the pad completes', () => {
+  const r = new ScenarioRunner(salvageMini);
+  r.start('ocean');
+  expect(r.handle({ type: 'landed', planet: 'ocean', x: 0, z: 0 })).toEqual([]);
+  expect(r.salvage?.carrying).toBe(false);
+  expect(r.activePoints('ocean').map((p) => p.id)).toEqual(['wreck']);
+  const out = r.handle({ type: 'salvaged', point: 'wreck' });
+  expect(out).toEqual([{ type: 'radio', line: { speaker: '하로', text: '올라왔어요!' } }]);
+  expect(r.salvage).toMatchObject({ carrying: true, point: { id: 'wreck' } });
+  expect(r.carrying).toBe(true);
+  expect(r.target()).toEqual({ id: null, planet: 'ocean', x: 0, z: 0 });
+  expect(r.objectiveText()).toBe('가져가세요');
+  expect(r.activePoints('ocean')).toEqual([]);
+  expect(r.interactable('ocean')).toEqual([]);
+  expect(r.handle({ type: 'salvaged', point: 'wreck' })).toEqual([]);
+  expect(types(r.handle({ type: 'landed', planet: 'ocean', x: 3, z: 4 }))).toEqual(['save', 'end', 'save']);
+});
+
+test('landing off the pad keeps the container', () => {
+  const r = new ScenarioRunner(salvageMini);
+  r.start('ocean');
+  r.handle({ type: 'salvaged', point: 'wreck' });
+  r.handle({ type: 'landed', planet: 'ocean', x: 60, z: 0 });
+  expect(r.step?.id).toBe('sv-lift');
+  expect(r.salvage?.carrying).toBe(true);
+  r.handle({ type: 'landed', planet: 'ocean', x: 0, z: 0 });
+  expect(r.arc).toBeNull();
+});
+
+test('resume while carrying restarts the salvage', () => {
+  const r = new ScenarioRunner(salvageMini);
+  r.start('ocean');
+  r.handle({ type: 'salvaged', point: 'wreck' });
+  const again = new ScenarioRunner(salvageMini, r.state);
+  again.start('ocean');
+  expect(again.step?.id).toBe('sv-lift');
+  expect(again.salvage?.carrying).toBe(false);
+  expect(again.activePoints('ocean').map((p) => p.id)).toEqual(['wreck']);
+  expect(again.objectiveText()).toBe('인양하세요');
+});
