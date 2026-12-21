@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { gust, GUST_PERIOD, GUST_SPEED, salvageTick } from './salvage';
+import { CRATE_HALF, crateY, gust, GUST_PERIOD, GUST_SPEED, salvageTick, WAVE_CREST } from './salvage';
 
 const ok = { dist: 3, altitude: 8, speed: 2, radius: 12 };
 const run = (gauge: number, seconds: number, s: typeof ok) => {
@@ -46,4 +46,20 @@ test('gust stays within GUST_SPEED, is calm at period edges, and changes directi
     if (distinct.every((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) >= 0.5)) distinct.push(a);
   }
   expect(distinct.length).toBeGreaterThanOrEqual(3);
+});
+
+test('a carried crate hangs 4 m below but never dips into the waves or the deck', () => {
+  const water = -1.6;
+  expect(crateY('carry', 0, 20, -50, water)).toBe(-4);
+  // 낮게 날 때: 컨테이너 바닥이 가장 높은 물마루보다 위
+  const low = 1.0;
+  const y = crateY('carry', 0, low, -50, water);
+  expect(low + y - CRATE_HALF).toBeGreaterThanOrEqual(water + WAVE_CREST);
+  // 갑판 위: 바닥에 얹힘
+  expect(crateY('carry', 0, 2, 0.4, water)).toBeCloseTo(0.4 - 2 + CRATE_HALF, 6);
+});
+
+test('the winch lifts the crate from the water to the hang point', () => {
+  expect(crateY('winch', 0, 10, -50, -1.6)).toBeCloseTo(-11.6, 6);
+  expect(crateY('winch', 1, 10, -50, -1.6)).toBe(-4);
 });

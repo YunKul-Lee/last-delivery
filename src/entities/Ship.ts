@@ -4,6 +4,7 @@ import { cloneMaterial, getMaterial, mesh } from '../assets/materials';
 import type { MaterialId } from '../assets/manifest';
 import type { Input } from '../input/Input';
 import { world } from '../world/world';
+import { CRATE_HALF, crateY } from '../game/salvage';
 
 export type ShipState = 'landed' | 'takeoff' | 'flying' | 'landing';
 
@@ -359,13 +360,10 @@ export class Ship {
     if (this.cargoMode === 'none') return;
     const p = this.group.position;
     const top = BODY_Y - 0.6;
-    const hang = -4;
-    const floor = world.terrain.ground(p.x, p.z) - p.y + 0.65; // 갑판 위에선 컨테이너가 바닥에 얹힘
-    const water = this.cargoWater - p.y;
-    const y = this.cargoMode === 'winch' ? water + (hang - water) * this.cargoLift : Math.max(hang, floor);
+    const y = crateY(this.cargoMode, this.cargoLift, p.y, world.terrain.ground(p.x, p.z), this.cargoWater);
     this.crate.position.y = y;
     this.cable.position.y = top;
-    this.cable.scale.y = Math.max(0.01, top - y - 0.65);
+    this.cable.scale.y = Math.max(0.01, top - y - CRATE_HALF);
   }
 
   takeOff() {
@@ -378,8 +376,8 @@ export class Ship {
     if (this.altitude > 14) return '고도가 너무 높습니다 — 14m 이하로 내려가세요';
     if (Math.hypot(this.velocity.x, this.velocity.z) > 18) return '속도를 줄이세요';
     const p = this.group.position;
-    if (world.overWater(p.x, p.z, this.velocity.x, this.velocity.z)) return '물 위에는 착륙할 수 없습니다';
-    if (world.landingBlocked(p.x, p.z, this.velocity.x, this.velocity.z, p.y)) return '착륙할 수 없는 지형입니다';
+    const problem = world.landingProblem(p.x, p.z, this.velocity.x, this.velocity.z, p.y);
+    if (problem) return problem;
     this.state = 'landing';
     return null;
   }

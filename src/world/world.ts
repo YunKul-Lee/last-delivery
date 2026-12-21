@@ -31,6 +31,8 @@ export const world: {
   onDeck(x: number, z: number, pad: number): boolean;
   /** 갑판이 있는 행성에서 지금 위치나 착륙 중 미끄러져 닿을 곳이 우주선 폭만큼 갑판 위가 아니면 true(물 위). */
   overWater(x: number, z: number, vx: number, vz: number): boolean;
+  /** 착륙을 막는 이유(안내 문구). 지금 물 위면 물, 미끄러질 곳만 물이면 속도, 그 밖에 막히면 지형. 내릴 수 있으면 null. */
+  landingProblem(x: number, z: number, vx: number, vz: number, y?: number): string | null;
   /** 걷는 사람을 갑판(pad만큼 줄인) 위에 둔다: 밖이면 가장 가까운 갑판 위 가장 가까운 점. */
   clampToDecks(x: number, z: number, pad: number): { x: number; z: number };
   /** 높이 있는 막힌 원(줄기) 아래에서 겹치면 pad만큼 넓힌 원 밖 가장 가까운 곳으로. 안 겹치면 그대로. */
@@ -88,6 +90,11 @@ export const world: {
     const decks = this.planet.decks;
     if (!decks) return true;
     return decks.some((r) => Math.abs(x - r.x) <= r.w / 2 - pad && Math.abs(z - r.z) <= r.d / 2 - pad);
+  },
+  landingProblem(x, z, vx, vz, y) {
+    if (!this.onDeck(x, z, 4.2)) return '물 위에는 착륙할 수 없습니다';
+    if (this.overWater(x, z, vx, vz)) return '속도를 줄이세요';
+    return this.landingBlocked(x, z, vx, vz, y) ? '착륙할 수 없는 지형입니다' : null;
   },
   overWater(x, z, vx, vz) {
     if (!this.planet.decks) return false;

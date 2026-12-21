@@ -52,3 +52,20 @@ export function gust(t: number): { x: number; z: number } {
   const s = GUST_SPEED * Math.sin(Math.PI * frac);
   return { x: Math.cos(a) * s, z: Math.sin(a) * s };
 }
+
+/** 컨테이너 상자 높이의 절반(m). */
+export const CRATE_HALF = 0.65;
+/** 수면(SEA_LEVEL) 위로 가장 높은 물마루(m). waveHeight 진폭 합 0.46에 여유. */
+export const WAVE_CREST = 0.5;
+const CRATE_HANG = -4;
+
+/**
+ * 매단 컨테이너 중심의 높이(우주선 기준). winch: 수면에서 매단 자리로 lift만큼 올라오는 중.
+ * carry: 4m 아래에 매달리되 갑판에는 얹히고, 물마루 아래로는 내려가지 않는다.
+ */
+export function crateY(mode: 'winch' | 'carry', lift: number, shipY: number, groundY: number, waterY: number): number {
+  const water = waterY - shipY;
+  if (mode === 'winch') return water + (CRATE_HANG - water) * lift;
+  const floor = Math.max(groundY, waterY + WAVE_CREST) - shipY + CRATE_HALF;
+  return Math.max(CRATE_HANG, floor);
+}

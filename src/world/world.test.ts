@@ -168,3 +168,13 @@ test('clampToDecks keeps walkers on decks and lets them cross the bridge', () =>
   world.set(vela3, []);
   expect(world.clampToDecks(900, 900, 0.6)).toEqual({ x: 900, z: 900 });
 });
+
+test('landingProblem names water only when the ship is off the deck now', () => {
+  world.set({ ...decked, hazards: [{ x: -10, z: 0, r: 2 }] }, []);
+  expect(world.landingProblem(0, 60, 0, 0)).toBe('물 위에는 착륙할 수 없습니다');
+  expect(world.landingProblem(0, 15, 0, 30, 0)).toBe('속도를 줄이세요');
+  expect(world.landingProblem(-10, 0, 0, 0)).toBe('착륙할 수 없는 지형입니다');
+  expect(world.landingProblem(5, 5, 0, 0)).toBe(null);
+  world.set(vela3, []);
+  expect(world.landingProblem(5, 5, 0, 0)).toBe(null);
+});

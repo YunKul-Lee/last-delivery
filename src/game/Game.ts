@@ -648,7 +648,8 @@ export class Game {
       }
     } else ship.drift.set(0, 0, 0);
 
-    const carrying = !!here?.carrying;
+    // 'salvaged'를 보낸 이 프레임부터 매단 상태로 그린다(위에서 읽은 here는 그 전 값).
+    const carrying = !!here && !!this.runner?.salvage?.carrying;
     ship.setCargo(carrying ? 'carry' : active ? 'winch' : 'none', this.salvageGauge, SEA_LEVEL);
     this.props.setWreckOk(ok);
     this.hud.setGauge(active ? SALVAGE_LABEL : null, this.salvageGauge, SALVAGE_HINT, ok);
