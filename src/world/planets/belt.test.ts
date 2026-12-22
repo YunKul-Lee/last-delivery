@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { stepWalker, WALK, type Walker } from '../../entities/walker';
+import { CHEST, inBeam } from '../../game/stealth';
 import { islandAt, type Island } from '../islands';
 import { world } from '../world';
 import {
@@ -93,7 +94,52 @@ test('lamp counts are 0,1,1,2,1,2 and every light stays on its island', () => {
   }
 });
 
-test.todo('safe spots are never lit');
+const lit = (island: string, x: number, z: number, t: number) => {
+  const i = PATH.find((p) => p.id === island)!;
+  return LAMPS.some((l) => l.island === island && inBeam(l, t, { x, y: i.y + CHEST, z }, i.y, COVERS));
+};
+const LONGEST = Math.max(...LAMPS.map((l) => l.period));
+
+test('safe spots are never lit', () => {
+  for (const i of PATH.slice(1)) {
+    const s = SAFE[i.id];
+    for (let t = 0; t < LONGEST * 2; t += 0.1) expect(lit(i.id, s.x, s.z, t), `${i.id} at ${t.toFixed(1)} s`).toBe(false);
+  }
+});
+
+test('each lit hop has a window', () => {
+  for (let n = 1; n < PATH.length; n++) {
+    const a = PATH[n - 1], b = PATH[n];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+    const spots: [string, number, number][] = [[a.id, a.x + ux * (a.r - 1), a.z + uz * (a.r - 1)], [b.id, b.x - ux * (b.r - 4), b.z - uz * (b.r - 4)]];
+    for (const [id, x, z] of spots) {
+      let dark = 0, best = 0;
+      for (let t = 0; t < LONGEST * 3; t += 0.1) {
+        dark = lit(id, x, z, t) ? 0 : dark + 0.1;
+        best = Math.max(best, dark);
+      }
+      expect(best, `${a.id}→${b.id} on ${id}`).toBeGreaterThanOrEqual(2);
+    }
+  }
+});
+
+test('the cell is lit only some of the time', () => {
+  let dark = 0, best = 0;
+  for (let t = 0; t < LONGEST * 3; t += 0.1) {
+    dark = lit('base', CELL.x, CELL.z, t) ? 0 : dark + 0.1;
+    best = Math.max(best, dark);
+  }
+  expect(best).toBeGreaterThanOrEqual(3);
+});
+
+test('every lit island needs care: its middle is swept', () => {
+  for (const i of PATH.slice(2)) {
+    let hits = 0;
+    for (let t = 0; t < LONGEST; t += 0.1) for (let k = -0.8; k <= 0.8; k += 0.2) if (lit(i.id, i.x + (SAFE[i.id].x - i.x) * k, i.z + (SAFE[i.id].z - i.z) * k, t)) hits++;
+    expect(hits, i.id).toBeGreaterThan(10);
+  }
+});
 
 test('flight rocks are taller than the ceiling and off both landing sites', () => {
   expect(ROCKS.length).toBeGreaterThanOrEqual(60);
