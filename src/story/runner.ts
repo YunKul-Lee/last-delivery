@@ -175,6 +175,12 @@ export class ScenarioRunner {
     return this.scenario.encounters.find((e) => e.id === c.encounter) ?? null;
   }
 
+  /** 탐조등이 켜져 플레이어를 잡는지: 레아를 풀어 주기 전까지. 브리핑에 답하지 않은 동안도 잡는다. */
+  watched(planet: string): boolean {
+    const phase = this.infiltration(planet)?.phase;
+    return phase === 'before' || phase === 'active';
+  }
+
   /** 이 행성이 무대인 아크의 잠입과, 지금이 그 전·중·후 어디인지(탐조등·다리·경보). 아크가 시작 전이면 null. */
   infiltration(planet: string): { phase: 'before' | 'active' | 'after'; landing: PointDef } | null {
     for (const arc of this.scenario.arcs) {

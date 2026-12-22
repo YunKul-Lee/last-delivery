@@ -8,8 +8,6 @@ export const CALM_SECONDS = 1.5;
 export const RESPAWN_SECONDS = 1;
 /** 발이 이 높이 아래로 내려가면 떨어진 것. 섬 윗면은 모두 0 이상이다. */
 export const FALL_Y = -4;
-/** 발에서 몸 중심까지 */
-export const CHEST = 1;
 
 /** 빛을 가리는 바위. top은 월드 높이. */
 export interface Cover {
@@ -57,7 +55,7 @@ function shaded(s: [number, number, number], p: Point, c: Cover): boolean {
 }
 
 /**
- * p(몸 중심)가 빛 속인지. 광원에서 p를 지나는 선이 섬 윗면에 닿는 점이 빛 원 안이고 가리는 바위가 없으면 true.
+ * p(발)가 빛 속인지. 서 있으면 바닥에 보이는 빛 원과 똑같고, 뛰면 빛기둥 안인지를 본다. 광원에서 p를 지나는 선이 섬 윗면에 닿는 점이 빛 원 안이고 가리는 바위가 없으면 true.
  * 바닥 셰이더(extras/belt.ts)도 같은 식으로 그림자를 비운다.
  */
 export function inBeam(l: Lamp, t: number, p: Point, islandY: number, covers: Cover[]): boolean {
@@ -138,10 +136,9 @@ export class StealthRun {
       this.gauge = 0;
       return null;
     }
-    const chest = { x: w.x, y: w.y + CHEST, z: w.z };
     const seen = this.layout.lamps.some((l) => {
       const i = this.layout.islands.find((k) => k.id === l.island);
-      return !!i && inBeam(l, this.clock, chest, i.y, this.layout.covers);
+      return !!i && inBeam(l, this.clock, w, i.y, this.layout.covers);
     });
     this.gauge = Math.max(0, Math.min(1, this.gauge + (seen ? dt / DETECT_SECONDS : -dt / CALM_SECONDS)));
     // 1/60씩 더하면 1에 못 미치는 부동소수 오차를 봐준다

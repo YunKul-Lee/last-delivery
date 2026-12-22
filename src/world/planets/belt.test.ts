@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { RUN, stepWalker, WALK, type Walker } from '../../entities/walker';
-import { CHEST, inBeam, StealthRun } from '../../game/stealth';
+import { inBeam, StealthRun } from '../../game/stealth';
+import { hideoutRoofGeometry } from '../extras/belt';
 import { islandAt, type Island } from '../islands';
 import { world } from '../world';
 import {
-  BASE, BELT_CEILING, CELL, CHASE_ORIGIN, COVERS, HIDEOUT, HIDEOUT_ZONE, ISLANDS, LAMPS, PATH, REAR, REAR_ZONE, RHEA_HIDEOUT, ROCKS, SAFE,
+  BASE, BELT_CEILING, CELL, CHASE_ORIGIN, COVERS, HIDEOUT, HIDEOUT_ROOF, HIDEOUT_ZONE, ISLANDS, LAMPS, PATH, REAR, REAR_ZONE, RHEA_HIDEOUT, ROCKS, SAFE,
 } from './beltLayout';
 import { getPlanet } from './index';
 
@@ -96,7 +97,7 @@ test('lamp counts are 0,1,1,2,1,2 and every light stays on its island', () => {
 
 const lit = (island: string, x: number, z: number, t: number) => {
   const i = PATH.find((p) => p.id === island)!;
-  return LAMPS.some((l) => l.island === island && inBeam(l, t, { x, y: i.y + CHEST, z }, i.y, COVERS));
+  return LAMPS.some((l) => l.island === island && inBeam(l, t, { x, y: i.y, z }, i.y, COVERS));
 };
 const LONGEST = Math.max(...LAMPS.map((l) => l.period));
 
@@ -187,6 +188,17 @@ test('waiting for the right moment makes every dash safe', () => {
     // 빛이 지나간 뒤 1.5초 안에만 출발하면 게이지가 반도 차지 않는다
     expect(best, PATH[n].id).toBeGreaterThanOrEqual(1.5);
   }
+});
+
+test('the hideout roof looks no thicker than what stops the ship', () => {
+  const g = hideoutRoofGeometry();
+  g.computeBoundingBox();
+  // 지붕 위에서 우주선 중심은 이 높이까지 내려온다
+  const lowest = world.roofClamp(0, 0, 0, 60, 3);
+  expect(lowest).toBe(HIDEOUT_ROOF.height + 3);
+  expect(g.boundingBox!.max.y).toBeLessThanOrEqual(lowest);
+  expect(g.boundingBox!.min.y).toBeGreaterThanOrEqual(HIDEOUT_ROOF.height - 0.5);
+  g.dispose();
 });
 
 test('flight rocks are taller than the ceiling and off both landing sites', () => {

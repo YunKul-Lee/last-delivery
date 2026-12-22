@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Island } from '../world/islands';
-import { CHEST, FALL_Y, inBeam, lampCenter, RESPAWN_SECONDS, StealthRun, type Cover, type Lamp, type StealthEvent } from './stealth';
+import { FALL_Y, inBeam, lampCenter, RESPAWN_SECONDS, StealthRun, type Cover, type Lamp, type StealthEvent } from './stealth';
 
 const A: Island = { id: 'a', x: 0, z: 0, r: 10, y: 0 };
 const B: Island = { id: 'b', x: 30, z: 0, r: 10, y: 2 };
@@ -36,6 +36,17 @@ test.each([1 / 60, 0.05])('brushing the light for half a second is safe and calm
   expect(run.gauge).toBe(0);
 });
 
+test('a standing walker is seen exactly where the drawn circle covers the feet', () => {
+  // 비스듬한 빛: 광원이 옆으로 15m 떨어져 있어도 판정은 바닥에 보이는 원(반경 3)과 같다
+  const slanted: Lamp = { ...still, source: [15, 9, 0] };
+  for (let x = -6; x <= 6; x += 0.25) {
+    if (Math.abs(Math.abs(x) - 3) < 0.01) continue;
+    const run = make([slanted]);
+    run.update(1 / 60, at(x), true);
+    expect(run.gauge > 0, `x ${x}`).toBe(Math.abs(x) < 3);
+  }
+});
+
 test('the beam reaches a jumping walker', () => {
   expect(inBeam(still, 0, { x: 0, y: 5, z: 0 }, 0, [])).toBe(true);
   // 빛기둥은 위로 갈수록 좁다: 높이 6(광원까지 3)에서는 반경 1
@@ -47,12 +58,12 @@ test('the beam reaches a jumping walker', () => {
 test('a cover between the lamp and the walker blocks it, but not above the cover', () => {
   const side: Lamp = { ...still, source: [-9, 9, 0] };
   const rock: Cover = { x: -2.5, z: 0, r: 1, top: 3 };
-  expect(inBeam(side, 0, { x: -0.5, y: CHEST, z: 0 }, 0, [])).toBe(true);
-  expect(inBeam(side, 0, { x: -0.5, y: CHEST, z: 0 }, 0, [rock])).toBe(false);
+  expect(inBeam(side, 0, { x: -0.5, y: 1, z: 0 }, 0, [])).toBe(true);
+  expect(inBeam(side, 0, { x: -0.5, y: 1, z: 0 }, 0, [rock])).toBe(false);
   // 바위 바로 뒤에서 뛰어오르면 바위 꼭대기 위로 빛이 닿는다
   expect(inBeam(side, 0, { x: -3, y: 4, z: 0 }, 0, [{ ...rock, x: -4.5 }])).toBe(true);
   // 바위가 빛 반대쪽이면 가리지 않는다
-  expect(inBeam(side, 0, { x: -0.5, y: CHEST, z: 0 }, 0, [{ ...rock, x: 2 }])).toBe(true);
+  expect(inBeam(side, 0, { x: -0.5, y: 1, z: 0 }, 0, [{ ...rock, x: 2 }])).toBe(true);
 });
 
 function drain(run: StealthRun, w: ReturnType<typeof at>, seconds: number, watching = true) {

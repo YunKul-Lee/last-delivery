@@ -686,7 +686,7 @@ export class Game {
     if (this.mode !== 'foot') s.idle(dt);
     else {
       const p = this.player.group.position;
-      const e = s.update(dt, { x: p.x, y: p.y, z: p.z, grounded: this.player.grounded }, inf?.phase === 'active');
+      const e = s.update(dt, { x: p.x, y: p.y, z: p.z, grounded: this.player.grounded }, !!this.runner?.watched(pid));
       if (e === 'caught') this.hud.toast(CAUGHT_TEXT, 1.4);
       if (e === 'respawn') {
         this.player.placeAt(s.spot.x, s.spot.z, s.spot.yaw);

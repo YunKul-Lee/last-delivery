@@ -160,6 +160,11 @@ test('guide points to the rear rock when off base and is silent on base', () => 
   expect(r.target()).toMatchObject({ id: 'bt-cell', planet: 'belt' });
 });
 
+test('the lamps watch from the first step until Rhea is free, also while the briefing waits for an answer', () => {
+  for (const step of ['bt-land', 'bt-brief', 'bt-rhea']) expect(runTo(step).watched('belt'), step).toBe(true);
+  for (const step of ['bt-rhea-talk', 'bt-escape']) expect(runTo(step).watched('belt'), step).toBe(false);
+});
+
 test('infiltration phase is before, active, after', () => {
   expect(new ScenarioRunner(STORY, afterDuin).infiltration('belt')).toBeNull();
   expect(runTo('bt-brief').infiltration('belt')?.phase).toBe('before');

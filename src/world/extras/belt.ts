@@ -167,6 +167,19 @@ function beamMaterial() {
   });
 }
 
+/** 은신처의 바위 지붕. 윗면만 울퉁불퉁하다. */
+export function hideoutRoofGeometry(): THREE.BufferGeometry {
+  // 충돌은 얇은 판(roofs)이라, 윗면이 우주선이 멈추는 높이(지붕 + 3m)를 넘지 않게 얇게 만든다
+  const roofGeo = new THREE.BoxGeometry(HIDEOUT_ROOF.w + 6, 2, HIDEOUT_ROOF.d + 6, 14, 1, 14);
+  const rp = roofGeo.attributes.position;
+  for (let i = 0; i < rp.count; i++) {
+    const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
+    if (y > 0) rp.setY(i, y + THREE.MathUtils.clamp(noise3(x * 0.06, 0, z * 0.06), -1, 1) * 0.8);
+  }
+  roofGeo.translate(0, HIDEOUT_ROOF.height + 1.1, 0);
+  return rockFinish(roofGeo);
+}
+
 /** 파편대 K-9: 섬, 비행 바위, 은신처, 해적 기지, 탐조등 빛, 지름길 다리, 경보등. */
 export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
   const rock = getMaterial('asteroidRock');
@@ -215,13 +228,6 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
   }
 
   // ── 섬과 은신처의 바위 지붕·기둥(한 덩어리로 그린다), 천장 조명
-  const roofGeo = new THREE.BoxGeometry(HIDEOUT_ROOF.w + 6, 9, HIDEOUT_ROOF.d + 6, 14, 2, 14);
-  const rp = roofGeo.attributes.position;
-  for (let i = 0; i < rp.count; i++) {
-    const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
-    if (y > -4) rp.setY(i, y + noise3(x * 0.06, y * 0.1, z * 0.06) * 5 + 2 - Math.hypot(x, z) * 0.05);
-  }
-  roofGeo.translate(0, HIDEOUT_ROOF.height + 4.6, 0);
   const pillars = HIDEOUT_PILLARS.map((k) => {
     const g = new THREE.CylinderGeometry(k.r * 1.15, k.r, k.height + 1, 9, 4);
     const pp = g.attributes.position;
@@ -232,7 +238,7 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
     }
     return rockFinish(g.translate(k.x, k.height / 2, k.z));
   });
-  solid(merged([...[HIDEOUT, ...PATH].map(islandGeometry), rockFinish(roofGeo), ...pillars]), rock);
+  solid(merged([...[HIDEOUT, ...PATH].map(islandGeometry), hideoutRoofGeometry(), ...pillars]), rock);
   const box = (w: number, h: number, d: number, at: V3, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(...at);
   const lampsHome = new THREE.Mesh(merged([-20, 0, 20].map((x) => box(1, 0.25, 44, [x, HIDEOUT_ROOF.height - 0.1, 0]))), getMaterial('lampGlow'));
   group.add(lampsHome);
