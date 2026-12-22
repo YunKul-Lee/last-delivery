@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import type { MaterialId } from '../assets/manifest';
 import { mesh } from '../assets/materials';
+import { convoyBody, convoyWheel, WHEEL_R, WHEELS } from './convoyModel';
 import { world } from '../world/world';
 
-const WHEEL_R = 0.75;
-const WHEELS: [number, number][] = [[-1.75, 2.5], [1.75, 2.5], [-1.75, 0], [1.75, 0], [-1.75, -2.5], [1.75, -2.5]];
 const DUST = 24;
 const DUST_LIFE = 1.4;
 /** 이보다 멀리 옮겨지면 미끄러지지 않고 바로 놓는다 */
 const SNAP = 10;
+/** 빛나는 부품은 그림자를 만들지 않는다 */
+const GLOW = new Set<MaterialId>(['neonCyan', 'windowGlow', 'navRed']);
 
 /** 발굴단의 장갑 운반차(약 7.5m). 모델 정면은 +Z. 게임 내내 하나를 두고 보였다 숨긴다. */
 export class Convoy {
@@ -28,25 +30,12 @@ export class Convoy {
   constructor() {
     this.group.name = 'convoy';
     const b = this.body;
-    b.add(
-      mesh(new THREE.BoxGeometry(2.7, 0.6, 7.2), 'droneHull', { pos: [0, 1.05, 0] }),
-      mesh(new THREE.BoxGeometry(2.9, 1.5, 4.3), 'convoyBody', { pos: [0, 2.05, -1.35] }),
-      mesh(new THREE.BoxGeometry(2.5, 1.35, 1.9), 'convoyBody', { pos: [0, 1.95, 2.1] }),
-      mesh(new THREE.BoxGeometry(2.3, 0.75, 0.9), 'convoyBody', { pos: [0, 1.6, 3.3], rot: [0.25, 0, 0] }),
-      mesh(new THREE.BoxGeometry(2.1, 0.5, 0.1), 'visor', { pos: [0, 2.25, 3.05], rot: [-0.2, 0, 0], shadow: false }),
-      mesh(new THREE.BoxGeometry(3.0, 0.16, 4.4), 'convoyTrim', { pos: [0, 2.3, -1.35] }),
-      // 지붕의 열쇠 상자
-      mesh(new THREE.BoxGeometry(1.4, 0.6, 1.4), 'crateBody', { pos: [0, 3.1, -1.4] }),
-      mesh(new THREE.BoxGeometry(1.46, 0.1, 1.46), 'neonCyan', { pos: [0, 3.1, -1.4], shadow: false }),
-      mesh(new THREE.CylinderGeometry(0.03, 0.05, 2, 6), 'suitJoint', { pos: [-1.1, 3.6, 1.4] }),
-    );
-    for (const x of [-0.85, 0.85]) b.add(mesh(new THREE.BoxGeometry(0.35, 0.2, 0.08), 'windowGlow', { pos: [x, 1.55, 3.8], shadow: false }));
-    const tire = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.6, 18).rotateZ(Math.PI / 2);
-    const hub = new THREE.BoxGeometry(0.64, 0.75, 0.2);
+    for (const { id, geo } of convoyBody()) b.add(mesh(geo, id, { shadow: !GLOW.has(id) }));
+    const wheel = convoyWheel();
     for (const [x, z] of WHEELS) {
       const w = new THREE.Group();
       w.position.set(x, WHEEL_R, z);
-      w.add(mesh(tire, 'rubber'), mesh(hub, 'convoyTrim', { shadow: false }));
+      for (const { id, geo } of wheel) w.add(mesh(geo, id));
       this.wheels.push(w);
       b.add(w);
     }

@@ -76,6 +76,7 @@ export function getMaterial(id: MaterialId): THREE.MeshStandardMaterial {
     emissiveIntensity: def.emissiveIntensity ?? 1,
     transparent: def.transparent ?? false,
     opacity: def.opacity ?? 1,
+    vertexColors: def.vertexColors ?? false,
   });
   if (def.procedural) applyProcedural(mat, def.procedural);
   if (def.textures) attachTextures(mat, def.textures);

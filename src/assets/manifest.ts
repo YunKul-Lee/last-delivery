@@ -35,6 +35,8 @@ export interface MaterialDef {
   emissiveIntensity?: number;
   transparent?: boolean;
   opacity?: number;
+  /** 지오메트리의 color 속성을 곱한다. color가 없는 메시에 쓰면 검게 나온다. */
+  vertexColors?: boolean;
   textures?: TextureSet;
   procedural?: ProceduralDef;
 }
@@ -128,13 +130,15 @@ export const MATERIALS = {
 
   // ── desert (두인 유적지) ─────────────────
   groundDune: { color: 0xdcb882, roughness: 0.96, metalness: 0 },
-  stoneRuin: { color: 0xc8b08a, roughness: 0.9, metalness: 0, procedural: { kind: 'panels', repeat: [1, 2], normalScale: 0.5 } },
+  stoneRuin: { color: 0xc8b08a, roughness: 0.9, metalness: 0, procedural: { kind: 'sandstone', repeat: [1, 1], normalScale: 0.8 } },
+  /** 유적 조각(ruinKit): UV는 미터 단위, 정점 색으로 풍화를 입힌다 */
+  stoneCarved: { color: 0xd8c4a0, roughness: 0.95, metalness: 0, vertexColors: true, procedural: { kind: 'sandstone', repeat: [1, 1], normalScale: 0.9 } },
   tentCanvas: { color: 0xd9cdb2, roughness: 0.95, metalness: 0, procedural: { kind: 'fabric', repeat: [4, 4], normalScale: 0.5 } },
   armorArchaeologist: { color: 0xc8a87a, roughness: 0.6, metalness: 0.05, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
   suitArchaeologistAccent: { color: 0x2f7f8c, roughness: 0.55, metalness: 0.15 },
   raiderHull: { color: 0x7a4326, roughness: 0.75, metalness: 0.5, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.8 } },
   raiderGlow: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff5a18, emissiveIntensity: 4 },
-  convoyBody: { color: 0x58665a, roughness: 0.65, metalness: 0.45, procedural: { kind: 'panelsFine', repeat: [2, 1], normalScale: 0.6 } },
+  convoyBody: { color: 0x66755f, roughness: 0.7, metalness: 0.25, vertexColors: true, procedural: { kind: 'panelsFine', repeat: [2, 1], normalScale: 0.6 } },
   convoyTrim: { color: 0xe0a83c, roughness: 0.5, metalness: 0.3 },
 
   // ── combat ───────────────────────────────

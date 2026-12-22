@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * 모두 가장자리가 이어지게(seamless) 그려서 반복 타일링해도 이음새가 없다.
  */
 
-export type ProcKind = 'panels' | 'panelsFine' | 'armor' | 'fabric';
+export type ProcKind = 'panels' | 'panelsFine' | 'armor' | 'fabric' | 'sandstone';
 
 export interface ProcTextures {
   albedo: THREE.Texture;
@@ -199,6 +199,43 @@ function fabric(f: Field, rand: () => number) {
   }
 }
 
+/** 사암: 물결치는 지층, 얽은 구멍, 갈라진 금. */
+function sandstone(f: Field, rand: () => number) {
+  const warp = fbm(rand), grain = fbm(rand), blotch = fbm(rand);
+  // 세로로 이어지는 층: 주기가 S의 약수인 파동만 더해 이음새가 없다
+  const waves = [3, 7, 13, 29].map((k) => ({ k, ph: rand() * 6.28, w: 1 / Math.sqrt(k) }));
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const yy = (y / S) * Math.PI * 2 + (warp(x, y) - 0.5) * 0.5;
+      let layer = 0;
+      for (const w of waves) layer += Math.sin(yy * w.k + w.ph) * w.w;
+      const g = grain(x, y) - 0.5, speck = rand() - 0.5;
+      f.h[i] = 0.5 + layer * 0.055 + g * 0.35 + speck * 0.03;
+      f.a[i] = 0.84 + layer * 0.045 + (blotch(x, y) - 0.5) * 0.22 + speck * 0.07;
+      f.r[i] = 0.9 + g * 0.2;
+    }
+  for (let k = 0; k < 420; k++) {
+    const deep = 0.05 + rand() * 0.14;
+    f.disc(rand() * S, rand() * S, 1 + rand() * rand() * 6, (i, t) => {
+      f.h[i] -= deep * (1 - t * t);
+      f.a[i] *= 1 - 0.25 * (1 - t);
+    });
+  }
+  for (let k = 0; k < 5; k++) {
+    let x = rand() * S, y = rand() * S, a = rand() * Math.PI * 2;
+    for (let s = 0, n = 120 + rand() * 200; s < n; s++) {
+      a += (rand() - 0.5) * 0.45;
+      x += Math.cos(a);
+      y += Math.sin(a);
+      f.disc(x, y, 1.1, (i, t) => {
+        f.h[i] = Math.min(f.h[i], 0.28 + 0.2 * t);
+        f.a[i] = Math.min(f.a[i], 0.66 + 0.15 * t);
+      });
+    }
+  }
+}
+
 // ───────────────────────────────────────── build
 function build(kind: ProcKind): ProcTextures {
   const f = new Field();
@@ -229,6 +266,11 @@ function build(kind: ProcKind): ProcTextures {
       const rand = rng(404);
       fabric(f, rand);
       normalStrength = 3;
+      break;
+    }
+    case 'sandstone': {
+      sandstone(f, rng(505));
+      normalStrength = 5;
       break;
     }
   }
