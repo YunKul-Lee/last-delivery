@@ -73,6 +73,18 @@ export interface EncounterDef {
   craft?: 'drone' | 'hunter';
 }
 
+/** 구간 호위 하나: 운반차가 route를 달리고, 정해진 꼭짓점에서 멈춰 습격을 치른다. 수치는 src/game/escort.ts에 있다. */
+export interface EscortDef {
+  id: string;
+  planet: string;
+  /** [x, z] 꼭짓점. 첫 점에서 출발해 끝 점에 선다. */
+  route: [number, number][];
+  /** at: 멈추는 route 꼭짓점 번호(오름차순). */
+  raids: { at: number; raiders: number; startLine: Line; clearLine?: Line }[];
+  /** 운반차 체력이 처음 낮아졌을 때 */
+  lowLine: Line;
+}
+
 /** 이야기 한 덩어리. 무대 행성에 도착했을 때 requires 표식을 다 가지고 있으면 시작한다. */
 export interface Arc {
   id: string;
