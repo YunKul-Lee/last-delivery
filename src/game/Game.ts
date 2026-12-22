@@ -4,6 +4,9 @@ import { Encounter } from '../combat/Encounter';
 import { chaseOrigin, holdForChaseIntro } from './chase';
 import { EscortRun, landingOnConvoy, routeLength, routePoint } from './escort';
 import { gust, GUST_PERIOD, GUST_SPEED, salvageTick } from './salvage';
+import { Trail } from './follow';
+import { StealthRun } from './stealth';
+import { recolor } from '../assets/materials';
 import { FollowCamera } from '../core/FollowCamera';
 import { Renderer } from '../core/Renderer';
 import { Convoy } from '../entities/Convoy';
@@ -19,7 +22,7 @@ import { revealState, shownPoints } from '../story/points';
 import { STORY } from '../story/story';
 import { PAD_LAND_RADIUS, ScenarioRunner } from '../story/runner';
 import { clearSave, loadSave, writeSave, type KV } from '../story/save';
-import { StoryProps } from '../story/StoryProps';
+import { LOOKS, StoryProps } from '../story/StoryProps';
 import type { EncounterDef, GameEvent, PointDef, RunnerOutput, SaveState } from '../story/types';
 import { CombatHud } from '../ui/CombatHud';
 import { Dialogue } from '../ui/Dialogue';
@@ -27,6 +30,8 @@ import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
 import { PlanetScene } from '../world/PlanetScene';
 import { getPlanet, PLANETS, resolvePlanetId } from '../world/planets';
+import { islandAt } from '../world/islands';
+import { CELL } from '../world/planets/beltLayout';
 import { SEA_LEVEL } from '../world/planets/oceanLayout';
 import { vela3 } from '../world/planets/vela3';
 import { PAD_TOP, type Collider } from '../world/terrain';
@@ -42,6 +47,12 @@ const CEILING_TEXT = '정거장 교통 관제 구역 — 고도 제한';
 const CEILING_TOAST_GAP = 3;
 /** 1장을 마친 뒤 목표 줄에 계속 띄우는 안내 */
 const NO_STORY_TEXT = '다음 이야기는 준비 중';
+/** 추격 중 착륙장 밖에 내리려 할 때 안내 */
+const CHASE_LAND_TEXT = '추격 중에는 도킹 베이에만 내릴 수 있습니다';
+const DETECT_LABEL = '발각';
+const CAUGHT_TEXT = '들켰습니다!';
+/** 다시 시작을 기다리는 동안의 입력 */
+const STILL = { move: new THREE.Vector2(), boost: false, jump: false };
 const SALVAGE_LABEL = '인양';
 const SALVAGE_HINT = '원 안에서 낮게 버티세요';
 /** 패배 연출(어두워짐) 시간 */
@@ -145,6 +156,14 @@ export class Game {
   readonly convoy = new Convoy();
   escort: Escort | null = null;
   private convoyCollider: Collider = { x: 0, z: 0, r: 3 };
+  // ── 섬·잠입
+  /** 섬이 있는 행성에서만. 발각·낙하·다시 시작. */
+  stealth: StealthRun | null = null;
+  /** 착륙장이 있는 섬 id. 마지막으로 밟은 섬이 이것이면 기지 밖이다. */
+  private homeIsland = '';
+  /** 탈출할 때 따라 달리는 레아 */
+  readonly companion = new Player();
+  private trail = new Trail();
   private ceilingToastAt = -Infinity;
   private salvageGauge = 0;
   /** 돌풍마다 한 번만 흔들기 위한 마지막 돌풍 주기 번호 */
@@ -160,7 +179,9 @@ export class Game {
     this.map.onWarp = (id) => this.requestWarp(id);
     this.map.onSelect = () => this.refreshWarpButton();
 
-    this.scene.add(this.ship.group, this.player.group, this.props.group, this.combatView.group, this.convoy.group);
+    this.scene.add(this.ship.group, this.player.group, this.props.group, this.combatView.group, this.convoy.group, this.companion.group);
+    recolor(this.companion.group, LOOKS.rhea);
+    this.companion.setVisible(false);
     this.loadPlanet(resolvePlanetId(location.search));
 
     this.renderer.gl.setAnimationLoop(() => this.tick());
@@ -182,10 +203,10 @@ export class Game {
   /** 새로 시작(save 없음: 지금 행성에서) 또는 이어하기(저장된 행성 착륙장, 지금 단계 처음부터). */
   private startStory(save: SaveState | null) {
     this.runner = new ScenarioRunner(STORY, save ?? undefined);
-    // 추격(escape) 전에 저장됐으면 착륙장이 아니라 도착 지점 상공에서 추격을 처음부터
+    // 추격(escape) 전에 저장됐으면 착륙장이 아니라 도착 지점(교전에 origin이 있으면 그곳) 상공에서 추격을 처음부터
     const up = save ? this.runner.upcomingObjective() : null;
     const chase = !!save && up?.condition.kind === 'escape' && up.planet === save.planet && !!getPlanet(save.planet);
-    if (chase) this.loadPlanet(save!.planet, 'airborne');
+    if (chase) this.loadPlanet(save!.planet, 'airborne', this.runner.upcomingEncounter()?.origin);
     else if (save && save.planet !== this.planet.def.id && getPlanet(save.planet)) this.loadPlanet(save.planet);
     this.runner.setPlanet(this.planet.def.id);
     this.input.releaseAll();
@@ -261,14 +282,18 @@ export class Game {
     if (!runner) return;
     const pid = this.planet.def.id;
     const active = runner.activePoints(pid);
-    const target = runner.target();
+    const onBase = this.mode === 'foot' && !!this.stealth && this.stealth.island !== this.homeIsland;
+    const guide = runner.guide(pid, onBase);
+    const foot = this.mode === 'foot' ? runner.activeEncounter(pid)?.footText : undefined;
+    const sp = this.ship.group.position;
+    const target = foot ? { id: null, planet: pid, x: sp.x, z: sp.z } : guide ? guide.target : runner.target();
     const convoy = this.escort?.run.pos;
     const here = target && target.planet === pid ? (convoy ? { ...target, x: convoy.x, z: convoy.z } : target) : null;
     const hereDist = here ? Math.hypot(here.x - this.focus.x, here.z - this.focus.z) : 0;
     // 숨은 지점은 걸어서 다가가야 드러난다(안개 때문에 하늘에선 못 찾음): 비행 중엔 거리를 무한으로 본다
     const revealDist = this.mode === 'foot' ? hereDist : Infinity;
     const hidden = here?.id ? revealState(STORY.points.find((p) => p.id === here.id), revealDist, this.revealed) === 'faint' : false;
-    this.props.sync(shownPoints(STORY.points, pid, active), hidden ? null : here);
+    this.props.sync(shownPoints(STORY.points, pid, active, [runner.step?.id, ...runner.state.flags]), hidden ? null : here);
     this.props.update(dt, now, this.focus);
     this.player.setCarrying(runner.carrying && !runner.salvage); // 인양 컨테이너는 우주선에 매달린다
 
@@ -281,8 +306,8 @@ export class Game {
       this.hud.setTarget(null);
       return;
     }
-    const text = runner.objectiveText();
-    if (text && runner.activeEncounter(pid) && (this.mode === 'foot' || this.ship.state === 'landed')) {
+    const text = foot ?? guide?.text ?? runner.objectiveText();
+    if (text && !foot && runner.activeEncounter(pid) && (this.mode === 'foot' || this.ship.state === 'landed')) {
       this.hud.setObjective(`${text} — 이륙하세요`);
       this.hud.setTarget(null);
       return;
@@ -324,9 +349,10 @@ export class Game {
 
   /**
    * 행성 전환: 이전 행성 정리 → 새 행성 생성.
+   * at: airborne일 때 행성 도착 지점 대신 쓸 자리 [x, z, yaw, 높이].
    * landed: 시작 위치에 착륙·도보, airborne(워프 도착): 착륙장 상공에 비행·탑승 상태.
    */
-  loadPlanet(id: string, arrival: 'landed' | 'airborne' = 'landed') {
+  loadPlanet(id: string, arrival: 'landed' | 'airborne' = 'landed', at?: [number, number, number, number]) {
     const def = getPlanet(id) ?? vela3;
     this.planet?.dispose();
     this.planet = new PlanetScene(def, this.scene, this.renderer.gl);
@@ -353,18 +379,23 @@ export class Game {
     this.endCombat();
     this.endEscort();
     this.convoy.hide();
+    this.homeIsland = def.islands ? islandAt(def.islands, px, pz, false)?.id ?? '' : '';
+    this.stealth = def.islands && def.stealth ? new StealthRun({ islands: def.islands, ...def.stealth }, this.homeIsland) : null;
+    this.companion.setVisible(false);
+    this.hud.setFade(false);
     this.runner?.setPlanet(def.id);
 
     if (arrival === 'airborne') {
-      if (def.arrival) {
-        const [ax, az, ayaw, ah] = def.arrival;
+      const from = at ?? def.arrival;
+      if (from) {
+        const [ax, az, ayaw, ah] = from;
         this.ship.placeAirborne(ax, az, ayaw, world.flightGround(ax, az) + ah);
       } else this.ship.placeAirborne(sx, sz, syaw, PAD_TOP + ARRIVAL_HEIGHT);
       this.player.setVisible(false);
       this.mode = 'ship';
       this.cam.targetDistance = 22;
       this.cam.height = 3;
-      this.cam.yaw = syaw;
+      this.cam.yaw = at ? at[2] : syaw;
       this.cam.update(this.ship.group.position, 0, true);
       this.hud.setMode('ship');
     }
@@ -489,6 +520,8 @@ export class Game {
   private disembark() {
     this.mode = 'foot';
     const e = this.ship.exitPoint();
+    const on = this.planet.def.islands && islandAt(this.planet.def.islands, e.x, e.z, false);
+    if (on) this.stealth?.enter(on.id);
     this.player.placeAt(e.x, e.z, this.ship.yaw);
     this.player.setVisible(true);
     this.cam.targetDistance = 8;
@@ -544,7 +577,8 @@ export class Game {
       const sp = this.ship.group.position;
       this.shipCollider.x = sp.x;
       this.shipCollider.z = sp.z;
-      this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider, ...(this.convoy.group.visible ? [this.convoyCollider] : [])]);
+      const frozen = !!this.stealth?.frozen;
+      this.player.update(dt, frozen ? STILL : input, this.cam.yaw, [...this.planet.colliders, this.shipCollider, ...(this.convoy.group.visible ? [this.convoyCollider] : [])]);
       const pp = this.player.group.position;
       const bounded = world.clampToBounds(pp.x, pp.z, 1);
       const inside = world.clampToDecks(bounded.x, bounded.z, 0.6);
@@ -552,8 +586,9 @@ export class Game {
       pp.z = inside.z;
 
       const near = Math.hypot(pp.x - sp.x, pp.z - sp.z) < BOARD_RANGE && this.ship.state === 'landed';
-      const point = this.storyPointNear();
-      if (point) {
+      const point = frozen ? null : this.storyPointNear();
+      if (frozen) this.hud.setPrompt(null);
+      else if (point) {
         // 시나리오 지점이 우주선 탑승보다 먼저
         this.hud.setPrompt(`<kbd>F</kbd> ${point.prompt}`, point.prompt);
         if (interact) {
@@ -591,7 +626,7 @@ export class Game {
           const onConvoy = this.convoy.group.visible && ship.altitude <= 14 && landingOnConvoy(this.convoyCollider, p.x, p.z, v.x, v.z);
           const why =
             this.combat && Math.hypot(p.x, p.z) > PAD_LAND_RADIUS
-              ? '추격 중에는 도킹 베이에만 내릴 수 있습니다'
+              ? this.combat.def.landText ?? CHASE_LAND_TEXT
               : onConvoy
                 ? '운반차와 너무 가깝습니다'
                 : ship.tryLand();
@@ -616,6 +651,7 @@ export class Game {
 
     this.updateEscort(dt, now);
     this.updateSalvage(dt, now);
+    this.updateStealth(dt);
 
     // 비행 중엔 속도에 따라 시야각을 넓혀 속도감
     const fov = this.mode === 'ship' ? 60 + Math.min(18, this.ship.speed * 0.12) : 60;
@@ -636,6 +672,51 @@ export class Game {
     this.updateStory(dt, now);
     this.planet.update(now, this.camera, this.focus);
     this.renderer.render();
+  }
+
+  // ───────────────────────────────────────── 섬·잠입
+  /** 매 프레임(섬이 있는 행성에서만): 발각·낙하·다시 시작, 무대 상태(탐조등·경보·다리), 동행. */
+  private updateStealth(dt: number) {
+    const s = this.stealth;
+    if (!s) return;
+    const pid = this.planet.def.id;
+    const inf = this.runner?.infiltration(pid) ?? null;
+    const freed = inf?.phase === 'after';
+    world.gateOpen = freed;
+    if (this.mode !== 'foot') s.idle(dt);
+    else {
+      const p = this.player.group.position;
+      const e = s.update(dt, { x: p.x, y: p.y, z: p.z, grounded: this.player.grounded }, inf?.phase === 'active');
+      if (e === 'caught') this.hud.toast(CAUGHT_TEXT, 1.4);
+      if (e === 'respawn') {
+        this.player.placeAt(s.spot.x, s.spot.z, s.spot.yaw);
+        this.cam.yaw = s.spot.yaw;
+        this.focus.copy(p);
+        this.cam.update(this.focus, 0, true);
+      }
+      if (e) this.hud.setFade(e !== 'respawn');
+      if (s.gauge > 0) this.hud.setGauge(DETECT_LABEL, s.gauge);
+    }
+    const next = this.runner?.upcomingEncounter() ?? null;
+    const escaping = freed && next?.planet === pid;
+    this.planet.stage({ time: s.time, lampsOn: !freed, alarm: escaping, gateOpen: freed });
+    this.updateCompanion(dt, escaping && this.mode === 'foot');
+  }
+
+  /** 레아를 풀어 준 뒤 우주선에 탈 때까지 플레이어의 발자취를 따라 달린다. */
+  private updateCompanion(dt: number, on: boolean) {
+    const c = this.companion;
+    if (on && !c.group.visible) {
+      const at = { x: CELL.x, y: world.terrain.ground(CELL.x, CELL.z), z: CELL.z };
+      c.placeAt(at.x, at.z, 0);
+      this.trail.reset(at);
+    }
+    c.setVisible(on);
+    if (!on) return;
+    const p = this.player.group.position;
+    const t = this.trail.update(dt, p);
+    c.trackTo(t.x, t.y, t.z, dt, t.y - world.terrain.ground(t.x, t.z) < 0.2);
+    if (c.speed < 0.5) c.faceTowards(p.x, p.z, dt);
   }
 
   // ───────────────────────────────────────── 인양
@@ -717,7 +798,7 @@ export class Game {
     ship.ceiling = c.def.ceiling ?? null;
     if (ship.atCeiling && now - this.ceilingToastAt > CEILING_TOAST_GAP) {
       this.ceilingToastAt = now;
-      this.hud.toast(CEILING_TEXT);
+      this.hud.toast(c.def.ceilingText ?? CEILING_TEXT);
     }
     if (c.defeat > 0) {
       c.defeat -= dt;

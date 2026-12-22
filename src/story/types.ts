@@ -22,6 +22,8 @@ export interface PointDef {
   doneText?: string;
   /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
   fixture?: boolean;
+  /** 이 단계 id 동안, 또는 이 표식을 가진 뒤에도 서 있다(대화 중에 사라지지 않게). */
+  standsWith?: string[];
   /** npc 모습. 없으면 유나. */
   look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager' | 'archaeologist' | 'rhea';
   /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */

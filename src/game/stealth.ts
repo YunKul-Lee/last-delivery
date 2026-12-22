@@ -71,6 +71,13 @@ export function inBeam(l: Lamp, t: number, p: Point, islandY: number, covers: Co
 
 export type StealthEvent = 'caught' | 'fell' | 'respawn';
 
+/** 행성이 주는 잠입 배치. safe는 섬 id별 다시 서는 자리. */
+export interface StealthLayout {
+  safe: Record<string, { x: number; z: number; yaw: number }>;
+  lamps: Lamp[];
+  covers: Cover[];
+}
+
 /** 섬 위 도보의 규칙: 발각 게이지, 낙하, 마지막으로 밟은 섬에서 다시 시작. 화면을 모른다. */
 export class StealthRun {
   gauge = 0;
@@ -79,7 +86,7 @@ export class StealthRun {
   private last: string;
 
   constructor(
-    private layout: { islands: Island[]; safe: Record<string, { x: number; z: number; yaw: number }>; lamps: Lamp[]; covers: Cover[] },
+    private layout: StealthLayout & { islands: Island[] },
     startIsland: string,
   ) {
     this.last = startIsland;

@@ -152,6 +152,19 @@ export class Player {
     this.animate(dt);
   }
 
+  /** 정해진 자리로 옮기며 옮긴 거리에 맞는 걷기·점프 동작을 한다(동행). */
+  trackTo(x: number, y: number, z: number, dt: number, grounded: boolean) {
+    const p = this.group.position;
+    const vx = (x - p.x) / Math.max(dt, 1e-3), vz = (z - p.z) / Math.max(dt, 1e-3);
+    const k = 1 - Math.exp(-10 * dt);
+    this.velocity.x += (vx - this.velocity.x) * k;
+    this.velocity.z += (vz - this.velocity.z) * k;
+    p.set(x, y, z);
+    this.grounded = grounded;
+    if (this.speed > 0.5) this.faceTowards(x + this.velocity.x, z + this.velocity.z, dt * 4);
+    this.animate(dt);
+  }
+
   /** (x, z) 쪽으로 천천히 돌아선다(NPC용). */
   faceTowards(x: number, z: number, dt: number) {
     const p = this.group.position;
@@ -176,7 +189,7 @@ export class Player {
     return Math.hypot(this.velocity.x, this.velocity.z);
   }
 
-  update(dt: number, input: Input, camYaw: number, colliders: Collider[]) {
+  update(dt: number, input: Pick<Input, 'move' | 'boost' | 'jump'>, camYaw: number, colliders: Collider[]) {
     const p = this.group.position;
 
     // 카메라 기준 이동 방향

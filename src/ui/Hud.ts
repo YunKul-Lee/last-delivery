@@ -94,6 +94,11 @@ export class Hud {
     el.classList.toggle('ok', ok);
   }
 
+  /** 화면을 어둡게(들키거나 떨어져 다시 시작할 때). */
+  setFade(on: boolean) {
+    $('fade').classList.toggle('on', on);
+  }
+
   /** 호위 중 운반차 막대와 습격 번호(raid는 1부터). null이면 숨김. */
   setConvoy(v: { hp: number; raid: number; total: number; note?: string } | null) {
     const el = $('convoy');

@@ -27,7 +27,7 @@ export const BELT: Scenario = {
   points: [
     { id: 'bt-rear', planet: 'belt', x: REAR_ZONE.x, z: REAR_ZONE.z, radius: REAR_ZONE.r, prompt: '', prop: 'dropzone' },
     { id: 'bt-cell', planet: 'belt', ...CELL, radius: 2.6, prompt: '레아 풀어 주기', prop: 'npc', look: 'rhea' },
-    { id: 'bt-rhea-hide', planet: 'belt', ...RHEA_HIDEOUT, radius: 2.4, prompt: '레아와 이야기', prop: 'npc', look: 'rhea' },
+    { id: 'bt-rhea-hide', planet: 'belt', ...RHEA_HIDEOUT, radius: 2.4, prompt: '레아와 이야기', prop: 'npc', look: 'rhea', standsWith: ['bt-hideout', 'bt-choice', 'bt-haro', 'done:belt'] },
   ],
   arcs: [
     {

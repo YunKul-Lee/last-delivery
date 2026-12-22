@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { MaterialId } from '../../assets/manifest';
+import type { StealthLayout } from '../../game/stealth';
 import type { Island } from '../islands';
 import type { Terrain, TerrainParams } from '../terrain';
 
@@ -103,6 +104,8 @@ export interface PlanetDef {
   gravity?: number;
   /** 허공에 떠 있는 섬들. 있으면 terrain 대신 이것이 바닥이고, 섬 밖은 떨어지는 허공이다. */
   islands?: Island[];
+  /** 섬 위 도보의 다시 서는 자리와 탐조등. islands와 함께 쓴다. */
+  stealth?: StealthLayout;
   /** 있으면 이 원들 안에만 착륙할 수 있다. */
   landingZones?: { x: number; z: number; r: number }[];
   /** 착륙 구역 밖에서 내리려 할 때 안내 */

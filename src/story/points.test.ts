@@ -31,3 +31,12 @@ test('revealState: hidden until within revealAt, then stays shown', () => {
   expect(revealState({ ...p, revealAt: undefined }, 500, new Set())).toBe('shown');
   expect(revealState(undefined, 500, new Set())).toBe('shown');
 });
+
+test('standsWith keeps a point up during the listed steps or after a flag', () => {
+  const rhea = { id: 'r', planet: 'belt', x: 0, z: 0, radius: 2, prompt: '', prop: 'npc' as const, standsWith: ['talk', 'done:belt'] };
+  expect(shownPoints([rhea], 'belt', [], ['talk'])).toEqual([rhea]);
+  expect(shownPoints([rhea], 'belt', [], [undefined, 'done:belt'])).toEqual([rhea]);
+  expect(shownPoints([rhea], 'belt', [], ['other'])).toEqual([]);
+  expect(shownPoints([rhea], 'belt', [rhea], ['talk'])).toEqual([rhea]);
+  expect(shownPoints([rhea], 'belt', [])).toEqual([]);
+});

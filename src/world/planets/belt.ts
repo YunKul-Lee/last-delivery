@@ -1,5 +1,5 @@
 import { beltExtras } from '../extras/belt';
-import { ARRIVAL, COVER_HEIGHT, COVERS, HIDEOUT_PILLARS, HIDEOUT_ROOF, HIDEOUT_ZONE, ISLANDS, LAMPS, REAR_ZONE, ROCKS } from './beltLayout';
+import { ARRIVAL, COVER_HEIGHT, COVERS, HIDEOUT_PILLARS, HIDEOUT_ROOF, HIDEOUT_ZONE, ISLANDS, LAMPS, REAR_ZONE, ROCKS, SAFE } from './beltLayout';
 import type { PlanetDef } from './types';
 
 /**
@@ -24,6 +24,7 @@ export const belt: PlanetDef = {
   rockCount: 0,
   gravity: 4.5,
   islands: ISLANDS,
+  stealth: { safe: SAFE, lamps: LAMPS, covers: COVERS },
   landingZones: [HIDEOUT_ZONE, REAR_ZONE],
   landingDenied: '해적 감시망 때문에 착륙할 수 없습니다',
   skyBodies: [
