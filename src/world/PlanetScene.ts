@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { cloneMaterial, getMaterial, isSharedMaterial, mesh } from '../assets/materials';
 import { buildFacility, type Blinker } from './facilities';
-import type { ExtrasHandle, PlanetDef } from './planets/types';
+import type { ExtrasHandle, PlanetDef, StageState } from './planets/types';
 import { PAD_RADIUS, PAD_TOP, type Collider, type Terrain } from './terrain';
 import { world } from './world';
 
@@ -60,6 +60,11 @@ export class PlanetScene {
       b.mat.emissiveIntensity = b.hard ? (s > 0.6 ? b.base : 0.05) : b.base * (0.35 + 0.65 * (0.5 + 0.5 * s));
     }
     this.extras?.update?.(t, camera);
+  }
+
+  /** 이야기에 따라 바뀌는 무대 상태를 extras에 넘긴다. */
+  stage(s: StageState) {
+    this.extras?.stage?.(s);
   }
 
   dispose() {

@@ -40,7 +40,7 @@ test.each([1 / 60, 0.05])('every hop is walkable (dt %f)', (dt) => {
     for (let t = 0; t < 8 && !landed; t += dt) {
       const along = (w.x - a.x) * ux + (w.z - a.z) * uz;
       const go = !jumped && along >= a.r - 1;
-      stepWalker(w, { x: ux * WALK, z: uz * WALK }, go, dt, { ground: (x, z) => world.terrain.ground(x, z), colliders: COVERS, gravity: belt.gravity!, solidSides: true });
+      stepWalker(w, { x: ux * WALK, z: uz * WALK }, go, dt, { ground: (x, z) => world.terrain.ground(x, z), colliders: belt.hazards!, gravity: belt.gravity!, solidSides: true });
       if (go) jumped = true;
       landed = jumped && w.grounded && islandAt(ISLANDS, w.x, w.z, false) === b;
     }

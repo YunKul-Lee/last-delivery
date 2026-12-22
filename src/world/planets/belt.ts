@@ -1,4 +1,5 @@
-import { ARRIVAL, COVERS, HIDEOUT_PILLARS, HIDEOUT_ROOF, HIDEOUT_ZONE, ISLANDS, REAR_ZONE, ROCKS } from './beltLayout';
+import { beltExtras } from '../extras/belt';
+import { ARRIVAL, COVER_HEIGHT, COVERS, HIDEOUT_PILLARS, HIDEOUT_ROOF, HIDEOUT_ZONE, ISLANDS, LAMPS, REAR_ZONE, ROCKS } from './beltLayout';
 import type { PlanetDef } from './types';
 
 /**
@@ -36,8 +37,14 @@ export const belt: PlanetDef = {
     { kind: 'floodlights', x: 0, z: 0 },
   ],
   spawn: { player: [10, -12, Math.PI], ship: [0, 0, Math.PI] },
-  hazards: [...ROCKS, ...HIDEOUT_PILLARS, ...COVERS.map((c) => ({ x: c.x, z: c.z, r: c.r, height: 3 }))],
+  hazards: [
+    ...ROCKS,
+    ...HIDEOUT_PILLARS,
+    ...COVERS.map((c) => ({ x: c.x, z: c.z, r: c.r, height: COVER_HEIGHT })),
+    ...LAMPS.map((l) => ({ x: l.source[0], z: l.source[2], r: 0.4, height: 9 })),
+  ],
   roofs: [HIDEOUT_ROOF],
   arrival: ARRIVAL,
   bounds: 1300,
+  extras: beltExtras,
 };

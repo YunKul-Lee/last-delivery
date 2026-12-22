@@ -60,13 +60,17 @@ export const LAMPS: Lamp[] = [
   sweep(6, 1, 13, 3.2, 9, 0.5),
 ];
 
-const COVER_HEIGHT = 3;
+/** 섬 윗면에서 가림 바위 꼭대기까지 */
+export const COVER_HEIGHT = 3;
 const cover = (n: number, along: number, side: number, r = 1.2): Cover => {
   const [x, z] = local(n, along, side);
   return { x, z, r, top: PATH[n].y + COVER_HEIGHT };
 };
+/** 갇힌 곳 뒤의 감시 막사. 벽이 빛을 가린다. */
+export const SHACK: Cover = { x: -12, z: -1142, r: 2.8, top: BASE.y + COVER_HEIGHT };
 /** 길(side 0) 바로 옆, 광원 쪽에 서서 길 위에 그늘을 만든다. */
-export const COVERS: Cover[] = [cover(2, 0.5, 2.4), cover(4, 0.5, 2.6, 1.4), cover(5, 0.5, 2.4), cover(6, -4, 3, 1.6), cover(6, 5, -4, 1.6)];
+export const COVERS: Cover[] = [
+  SHACK, cover(2, 0.5, 2.4), cover(4, 0.5, 2.6, 1.4), cover(5, 0.5, 2.4), cover(6, -4, 3, 1.6), cover(6, 5, -4, 1.6)];
 
 /** 들키거나 떨어졌을 때 다시 서는 자리: 섬마다 들어오는 쪽 가장자리. yaw는 다음 섬 쪽. */
 export const SAFE: Record<string, { x: number; z: number; yaw: number }> = {

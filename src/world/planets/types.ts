@@ -38,7 +38,17 @@ export interface ExtrasContext {
   def: PlanetDef;
 }
 
+/** 이야기 진행에 따라 바뀌는 무대 상태(파편대: 탐조등·경보·다리). */
+export interface StageState {
+  /** 탐조등 시계(초). 판정(StealthRun)과 같은 값 */
+  time: number;
+  lampsOn: boolean;
+  alarm: boolean;
+  gateOpen: boolean;
+}
+
 export interface ExtrasHandle {
+  stage?(s: StageState): void;
   /** camera: 카메라를 따라다니는 요소(바다·비)용. */
   update?(t: number, camera?: THREE.Camera): void;
   dispose?(): void;
