@@ -43,6 +43,8 @@ export const SHIP_HIT_R = 3.0;
 export const REGEN_DELAY = 3;
 export const REGEN_RATE = 25;
 
+/** 지킬 대상을 노리는 기체의 체력(드론은 3) */
+export const WARD_RAIDER_HP = 10;
 /** 지킬 대상(운반차)을 노리는 적: 기체 수와 상관없이 전체에서 이 간격(초)마다 한 발. 25발(약 40초)이면 체력 100이 다 깎인다. */
 export const WARD_FIRE_GAP = 1.6;
 export const WARD_BOLT_DAMAGE = 4;

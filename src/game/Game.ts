@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { CombatView } from '../combat/CombatView';
 import { Encounter } from '../combat/Encounter';
 import { chaseOrigin, holdForChaseIntro } from './chase';
+import { EscortRun, landingOnConvoy, routeLength, routePoint } from './escort';
 import { gust, GUST_PERIOD, GUST_SPEED, salvageTick } from './salvage';
 import { FollowCamera } from '../core/FollowCamera';
 import { Renderer } from '../core/Renderer';
+import { Convoy } from '../entities/Convoy';
 import { Player } from '../entities/Player';
 import { Ship } from '../entities/Ship';
 import { Input } from '../input/Input';
@@ -44,6 +46,8 @@ const SALVAGE_LABEL = '인양';
 const SALVAGE_HINT = '원 안에서 낮게 버티세요';
 /** 패배 연출(어두워짐) 시간 */
 const DEFEAT_SECONDS = 1.8;
+const CONVOY_LOST_TEXT = '운반차가 부서졌습니다';
+const CONVOY_WAIT_TEXT = '운반차가 기다립니다';
 const SHAKE_SECONDS = 0.25;
 const SHAKE_AMP = 0.25;
 
@@ -83,6 +87,12 @@ interface Combat {
   enc: Encounter;
   def: EncounterDef;
   origin: { x: number; y: number; z: number; yaw: number };
+  /** > 0: 패배 연출 중(남은 초) */
+  defeat: number;
+}
+
+interface Escort {
+  run: EscortRun;
   /** > 0: 패배 연출 중(남은 초) */
   defeat: number;
 }
@@ -131,6 +141,10 @@ export class Game {
   readonly combatView = new CombatView();
   readonly combatHud = new CombatHud();
   combat: Combat | null = null;
+  // ── 호위
+  readonly convoy = new Convoy();
+  escort: Escort | null = null;
+  private convoyCollider: Collider = { x: 0, z: 0, r: 3 };
   private ceilingToastAt = -Infinity;
   private salvageGauge = 0;
   /** 돌풍마다 한 번만 흔들기 위한 마지막 돌풍 주기 번호 */
@@ -146,7 +160,7 @@ export class Game {
     this.map.onWarp = (id) => this.requestWarp(id);
     this.map.onSelect = () => this.refreshWarpButton();
 
-    this.scene.add(this.ship.group, this.player.group, this.props.group, this.combatView.group);
+    this.scene.add(this.ship.group, this.player.group, this.props.group, this.combatView.group, this.convoy.group);
     this.loadPlanet(resolvePlanetId(location.search));
 
     this.renderer.gl.setAnimationLoop(() => this.tick());
@@ -248,7 +262,8 @@ export class Game {
     const pid = this.planet.def.id;
     const active = runner.activePoints(pid);
     const target = runner.target();
-    const here = target && target.planet === pid ? target : null;
+    const convoy = this.escort?.run.pos;
+    const here = target && target.planet === pid ? (convoy ? { ...target, x: convoy.x, z: convoy.z } : target) : null;
     const hereDist = here ? Math.hypot(here.x - this.focus.x, here.z - this.focus.z) : 0;
     // 숨은 지점은 걸어서 다가가야 드러난다(안개 때문에 하늘에선 못 찾음): 비행 중엔 거리를 무한으로 본다
     const revealDist = this.mode === 'foot' ? hereDist : Infinity;
@@ -280,7 +295,8 @@ export class Game {
     if (here) {
       const dx = here.x - this.focus.x;
       const dz = here.z - this.focus.z;
-      this.hud.setObjective(text, hidden ? undefined : hereDist);
+      const grounded = !!convoy && (this.mode === 'foot' || this.ship.state === 'landed');
+      this.hud.setObjective(grounded ? `${text} — 이륙하세요` : text, hidden ? undefined : hereDist);
       this.hud.setTarget(-THREE.MathUtils.radToDeg(Math.atan2(dx, dz)), hidden);
     } else {
       const name = getPlanet(target.planet)?.name ?? target.planet;
@@ -335,6 +351,8 @@ export class Game {
     this.props.sync([], null);
     this.insidePoints.clear();
     this.endCombat();
+    this.endEscort();
+    this.convoy.hide();
     this.runner?.setPlanet(def.id);
 
     if (arrival === 'airborne') {
@@ -379,7 +397,7 @@ export class Game {
       shipState: this.ship.state,
       nearShip: this.mode === 'foot' && this.ship.state === 'landed' && Math.hypot(pp.x - sp.x, pp.z - sp.z) < BOARD_RANGE,
       busy: this.pendingWarp !== null,
-      combat: !!this.runner?.activeEncounter(this.planet.def.id),
+      combat: !!this.runner?.activeEncounter(this.planet.def.id) || !!this.escort?.run.underway,
     };
   }
 
@@ -526,7 +544,7 @@ export class Game {
       const sp = this.ship.group.position;
       this.shipCollider.x = sp.x;
       this.shipCollider.z = sp.z;
-      this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider]);
+      this.player.update(dt, input, this.cam.yaw, [...this.planet.colliders, this.shipCollider, ...(this.convoy.group.visible ? [this.convoyCollider] : [])]);
       const pp = this.player.group.position;
       const bounded = world.clampToBounds(pp.x, pp.z, 1);
       const inside = world.clampToDecks(bounded.x, bounded.z, 0.6);
@@ -552,7 +570,8 @@ export class Game {
     } else {
       const ship = this.ship;
       const waiting = this.pendingWarp?.phase === 'wait';
-      const defeated = !!this.combat && this.combat.defeat > 0;
+      const defeated = (this.combat?.defeat ?? 0) > 0 || (this.escort?.defeat ?? 0) > 0;
+      const escorting = !!this.escort?.run.underway;
       const r = this.runner;
       const holdIntro = !!r && holdForChaseIntro(r.upcomingObjective(), this.planet.def.id, !!this.combat, r.step?.kind);
       ship.update(dt, waiting || defeated || holdIntro ? null : input);
@@ -561,14 +580,21 @@ export class Game {
       if (waiting) {
         this.hud.setPrompt(null);
         if (ship.state === 'flying') this.startTunnel(this.pendingWarp!.target);
-      } else if (ship.state === 'flying' && this.combat && this.combat.def.behavior !== 'chase') {
+      } else if (ship.state === 'flying' && (escorting || (this.combat && this.combat.def.behavior !== 'chase'))) {
         this.hud.setPrompt(ship.altitude < 14 && !defeated ? '교전 중에는 착륙할 수 없습니다' : null);
       } else if (ship.state === 'flying' && !defeated && !holdIntro) {
         this.hud.setPrompt(ship.altitude < 14 ? '<kbd>F</kbd> 착륙' : null, '착륙');
         if (interact) {
           // 추격 중에는 도킹 베이 착륙장에만 내린다(다른 곳에 내리면 추격이 멈춘 채 걸어 다니게 된다)
           const p = ship.group.position;
-          const why = this.combat && Math.hypot(p.x, p.z) > PAD_LAND_RADIUS ? '추격 중에는 도킹 베이에만 내릴 수 있습니다' : ship.tryLand();
+          const v = ship.velocity;
+          const onConvoy = this.convoy.group.visible && ship.altitude <= 14 && landingOnConvoy(this.convoyCollider, p.x, p.z, v.x, v.z);
+          const why =
+            this.combat && Math.hypot(p.x, p.z) > PAD_LAND_RADIUS
+              ? '추격 중에는 도킹 베이에만 내릴 수 있습니다'
+              : onConvoy
+                ? '운반차와 너무 가깝습니다'
+                : ship.tryLand();
           if (why) this.hud.toast(why);
         }
       } else {
@@ -581,13 +607,14 @@ export class Game {
       }
 
       this.updateCombat(dt, now);
-      const fighting = !!this.runner?.activeEncounter(this.planet.def.id);
+      const fighting = !!this.runner?.activeEncounter(this.planet.def.id) || escorting;
       if (!this.pendingWarp && this.autoOpen.update(ship.group.position.y - PAD_TOP, ship.state === 'flying' && !fighting)) this.openMap();
 
       this.focus.copy(ship.group.position);
       this.hud.update(-THREE.MathUtils.radToDeg(this.cam.yaw), ship.altitude, ship.speed);
     }
 
+    this.updateEscort(dt, now);
     this.updateSalvage(dt, now);
 
     // 비행 중엔 속도에 따라 시야각을 넓혀 속도감
@@ -753,29 +780,154 @@ export class Game {
     this.ship.group.visible = true;
   }
 
+  // ───────────────────────────────────────── 구간 호위
+  /** 매 프레임(도보 중에도): 호위 진행과 운반차 그리기. 지도·워프 화면에서는 멈춘다. */
+  private updateEscort(dt: number, now: number) {
+    const pid = this.planet.def.id;
+    const def = this.runner?.activeEscort(pid) ?? null;
+    if (!def || this.escort?.run.def !== def) this.endEscort();
+    if (def) {
+      this.escort ??= {
+        run: new EscortRun(def, (x, z) => world.terrain.ground(x, z), Math.random, (x, z, y) => world.pushOut(x, z, y, 4)),
+        defeat: 0,
+      };
+      this.stepEscort(this.escort, dt, now);
+    }
+    const run = this.escort?.run;
+    this.hud.setConvoy(
+      run
+        ? {
+            hp: run.hp,
+            raid: Math.min(run.raid + 1, run.def.raids.length),
+            total: run.def.raids.length,
+            note: run.state === 'waiting' || run.state === 'paused' ? CONVOY_WAIT_TEXT : undefined,
+          }
+        : null,
+    );
+    this.placeConvoy(dt, now);
+  }
+
+  private stepEscort(e: Escort, dt: number, now: number) {
+    const { run } = e;
+    const ship = this.ship;
+    if (e.defeat > 0) {
+      e.defeat -= dt;
+      if (e.defeat <= 0) this.retryEscort(e);
+      return;
+    }
+    // 워프를 기다리는 자동 이륙은 호위 출발로 치지 않는다
+    const airborne = this.mode === 'ship' && ship.state === 'flying' && !this.pendingWarp;
+    const events = run.update(dt, { pos: ship.group.position, vel: ship.velocity, yaw: ship.yaw }, airborne, this.input.fire && airborne);
+    if (run.enc) this.combatView.sync(run.enc, now, 'raider');
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'raidStart':
+          this.combatHud.show(true);
+          this.dialogue.radio(run.def.raids[ev.raid].startLine);
+          break;
+        case 'raidClear': {
+          this.combatView.hideCraft();
+          this.combatHud.show(false);
+          const line = run.def.raids[ev.raid].clearLine;
+          if (line) this.dialogue.radio(line);
+          break;
+        }
+        case 'low':
+          this.dialogue.radio(run.def.lowLine);
+          break;
+        case 'kill':
+          this.combatView.burst(ev.at, true);
+          break;
+        case 'hit':
+          this.combatView.burst(ev.at);
+          break;
+        case 'wardHit':
+          this.combatView.burst(ev.at);
+          this.hud.flashConvoy();
+          break;
+        case 'playerHit':
+          this.combatHud.flash();
+          this.shake = SHAKE_SECONDS;
+          break;
+        case 'lost':
+          if (ev.cause === 'convoy') this.combatView.burst(run.pos.clone().setY(run.pos.y + 2), true);
+          else {
+            this.combatView.burst(ship.group.position, true);
+            ship.group.visible = false;
+          }
+          this.combatHud.showDefeat(true, ev.cause === 'convoy' ? CONVOY_LOST_TEXT : undefined);
+          this.input.releaseAll();
+          e.defeat = DEFEAT_SECONDS;
+          break;
+        case 'arrived':
+          this.emit({ type: 'escorted', escort: run.def.id });
+          break;
+      }
+    }
+    if (this.runner?.activeEscort(this.planet.def.id) !== run.def) this.endEscort();
+  }
+
+  /** 진 뒤: 그 습격부터. 운반차 뒤쪽 상공에서 운반차를 바라보고 시작한다. */
+  private retryEscort(e: Escort) {
+    e.defeat = 0;
+    const o = e.run.retry();
+    this.combatView.clear();
+    this.ship.placeAirborne(o.x, o.z, o.yaw, o.y);
+    this.ship.group.visible = true;
+    this.cam.yaw = o.yaw;
+    this.cam.update(this.ship.group.position, 0, true);
+    this.combatHud.showDefeat(false);
+  }
+
+  private endEscort() {
+    if (!this.escort) return;
+    this.escort = null;
+    this.combatView.hideCraft();
+    this.combatHud.show(false);
+    this.hud.setConvoy(null);
+    this.ship.group.visible = true;
+  }
+
+  /** 운반차 자리: 호위 전엔 길 시작, 호위 중엔 진행 자리, 끝난 뒤엔 길 끝. */
+  private placeConvoy(dt: number, now: number) {
+    const at = this.runner?.escortPhase(this.planet.def.id);
+    if (!at) {
+      if (this.convoy.group.visible) this.convoy.hide();
+      return;
+    }
+    const run = this.escort?.run;
+    const { route } = at.def;
+    const p = run ? { x: run.pos.x, z: run.pos.z, yaw: run.yaw } : routePoint(route, at.phase === 'after' ? routeLength(route) : 0);
+    this.convoy.place(p.x, p.z, p.yaw, dt);
+    this.convoy.update(run?.state === 'driving', now);
+    this.convoyCollider.x = p.x;
+    this.convoyCollider.z = p.z;
+  }
+
   /** 실드·선체 막대, 조준 괄호, 화면 밖 적 화살표. */
   private updateCombatHud() {
-    const c = this.combat;
-    if (!c) return;
-    this.combatHud.setHealth(c.enc.health.shield, c.enc.health.hull);
+    const enc = this.combat?.enc ?? this.escort?.run.enc;
+    if (!enc) return;
+    const defeated = (this.combat?.defeat ?? this.escort?.defeat ?? 0) > 0;
+    this.combatHud.setHealth(enc.health.shield, enc.health.hull);
     const w = innerWidth;
     const h = innerHeight;
-    const lock = c.enc.drones.find((d) => d.alive && d.id === c.enc.lockId);
+    const lock = enc.drones.find((d) => d.alive && d.id === enc.lockId);
     let lockScreen: { x: number; y: number } | null = null;
     const arrows: number[] = [];
-    for (const d of c.enc.drones) {
+    for (const d of enc.drones) {
       if (!d.alive) continue;
       const v = this.ndc.copy(d.pos).project(this.camera);
       const behind = v.z > 1;
       const onScreen = !behind && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
       if (d === lock && onScreen) lockScreen = { x: (v.x + 1) * 0.5 * w, y: (1 - v.y) * 0.5 * h };
-      if (!onScreen && c.defeat <= 0) {
+      if (!onScreen && !defeated) {
         const sx = behind ? -v.x : v.x;
         const sy = behind ? -v.y : v.y;
         arrows.push(Math.atan2(sx, sy));
       }
     }
-    this.combatHud.setLock(c.defeat > 0 ? null : lockScreen, lock ? lock.pos.distanceTo(this.ship.group.position) : undefined);
+    this.combatHud.setLock(defeated ? null : lockScreen, lock ? lock.pos.distanceTo(this.ship.group.position) : undefined);
     this.combatHud.setArrows(arrows);
   }
 }

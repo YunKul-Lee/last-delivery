@@ -289,3 +289,11 @@ test('encounters without a ward never emit wardHit', () => {
   const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
   expect(run(e, ship(), false, 60).some((v) => (v.type as string) === 'wardHit')).toBe(false);
 });
+
+test('ward raiders are tougher than drones, also after a reset', () => {
+  const e = new Encounter(2, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), { ward: ward() });
+  expect(e.drones.map((d) => d.hp)).toEqual([10, 10]);
+  e.drones[0].hp = 1;
+  e.reset();
+  expect(e.drones.map((d) => d.hp)).toEqual([10, 10]);
+});

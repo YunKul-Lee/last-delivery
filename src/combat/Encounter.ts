@@ -289,7 +289,7 @@ export class Encounter {
         id: i + 1,
         pos: p,
         vel: new Vector3(),
-        hp: C.DRONE_HP,
+        hp: this.opts.ward ? C.WARD_RAIDER_HP : C.DRONE_HP,
         alive: true,
         cooldown: 1 + this.rng() * 1.5,
         orbit: C.ORBIT_MIN + this.rng() * (C.ORBIT_MAX - C.ORBIT_MIN),

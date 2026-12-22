@@ -94,6 +94,25 @@ export class Hud {
     el.classList.toggle('ok', ok);
   }
 
+  /** 호위 중 운반차 막대와 습격 번호(raid는 1부터). null이면 숨김. */
+  setConvoy(v: { hp: number; raid: number; total: number; note?: string } | null) {
+    const el = $('convoy');
+    el.hidden = !v;
+    if (!v) return;
+    $('convoy-fill').style.width = `${Math.max(0, Math.min(100, v.hp))}%`;
+    $('convoy-raid').textContent = `습격 ${v.raid}/${v.total}`;
+    $('convoy-note').textContent = v.note ?? '';
+    el.classList.toggle('low', v.hp < 30);
+  }
+
+  /** 운반차가 맞았을 때 막대를 번쩍인다. */
+  flashConvoy() {
+    const el = $('convoy');
+    el.classList.remove('hit');
+    void el.offsetWidth; // 애니메이션 다시 시작
+    el.classList.add('hit');
+  }
+
   /** 나침반 띠 위 목표 방향 표시. 방위는 update()의 headingDeg와 같은 기준. null이면 숨김. faint면 흐리게(숨은 지점). */
   setTarget(bearingDeg: number | null, faint = false) {
     this.targetBearing = bearingDeg;

@@ -72,7 +72,7 @@ export interface EncounterDef {
   /** 이 교전 동안 우주선과 적이 넘지 못하는 높이(지면 위 m). */
   ceiling?: number;
   /** 적 기체 모양. 기본 drone. */
-  craft?: 'drone' | 'hunter';
+  craft?: 'drone' | 'hunter' | 'raider';
 }
 
 /** 구간 호위 하나: 운반차가 route를 달리고, 정해진 꼭짓점에서 멈춰 습격을 치른다. 수치는 src/game/escort.ts에 있다. */

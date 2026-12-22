@@ -132,8 +132,15 @@ export function desertExtras(ctx: ExtrasContext): ExtrasHandle {
   for (const from of STATUES.slice(0, 2)) {
     const dx = ALTAR.x - from.x, dz = ALTAR.z - from.z;
     const len = Math.hypot(dx, dz) + 7;
-    const geo = new THREE.PlaneGeometry(5, len, 4, 16).rotateX(-Math.PI / 2).translate(0, 0, len / 2).rotateY(Math.atan2(dx, dz));
+    const geo = new THREE.PlaneGeometry(6, len, 4, 40).rotateX(-Math.PI / 2).translate(0, 0, len / 2);
     const p = geo.attributes.position as THREE.BufferAttribute;
+    // 석상 윤곽: 몸통 → 어깨 → 목 → 둥근 머리
+    for (let i = 0; i < p.count; i++) {
+      const k = p.getZ(i) / len;
+      const w = k < 0.72 ? 0.8 + k * 0.28 : k < 0.77 ? 0.28 : 0.52 * Math.sqrt(Math.max(0, 1 - ((k - 0.88) / 0.12) ** 2));
+      p.setX(i, p.getX(i) * w);
+    }
+    geo.rotateY(Math.atan2(dx, dz));
     for (let i = 0; i < p.count; i++) p.setY(i, h(p.getX(i) + from.x, p.getZ(i) + from.z) + 0.07);
     const m = new THREE.Mesh(geo, shadowMat);
     m.position.set(from.x, 0, from.z);

@@ -13,6 +13,8 @@ export const LOW_HP = 30;
 /** 재시도할 때 우주선을 두는 곳: 길을 따라 이만큼 뒤, 지면 위 이 높이. */
 const RETRY_BACK = 60;
 const RETRY_HEIGHT = 30;
+/** 우주선이 내려앉을 수 없는 운반차 둘레 */
+const CONVOY_CLEARANCE = 8;
 /** 적이 겨누는 곳(바닥 위) */
 const WARD_HEIGHT = 2;
 
@@ -38,6 +40,12 @@ export function routePoint(route: Route, s: number): { x: number; z: number; yaw
     left -= len;
   }
   return { x: route[0][0], z: route[0][1], yaw: 0 };
+}
+
+/** 지금 자리나 미끄러져 닿을 자리(속도/3)가 운반차와 너무 가까운지. */
+export function landingOnConvoy(convoy: { x: number; z: number }, x: number, z: number, vx: number, vz: number): boolean {
+  const near = (px: number, pz: number) => Math.hypot(px - convoy.x, pz - convoy.z) < CONVOY_CLEARANCE;
+  return near(x, z) || near(x + vx / 3, z + vz / 3);
 }
 
 export type EscortEvent =

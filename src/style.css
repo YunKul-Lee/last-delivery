@@ -281,6 +281,19 @@ body.map-open #lock, body.map-open #offscreen, body.screen-open #defeat { displa
 #gauge small { display: block; margin-top: 3px; font-size: 11px; color: var(--hud-dim); }
 @media (max-width: 600px) { #gauge { width: 150px; } }
 
+#convoy { margin-top: 8px; width: 230px; }
+#convoy[hidden] { display: none; }
+#convoy .bar { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
+#convoy .bar span, #convoy .bar em { flex: none; font-style: normal; white-space: nowrap; }
+#convoy .bar i { flex: 1; height: 6px; background: rgba(10, 30, 45, 0.6); border: 1px solid var(--hud-dim); overflow: hidden; }
+#convoy .bar b { display: block; height: 100%; width: 100%; background: #8fe07a; transition: width 0.15s; }
+#convoy.low .bar b { background: #ff4a2a; }
+#convoy.hit .bar i { animation: convoy-hit 0.35s ease-out; }
+@keyframes convoy-hit { from { border-color: #ff4a2a; box-shadow: 0 0 10px 3px #ff4a2a; } }
+#convoy small { display: block; margin-top: 3px; font-size: 11px; color: var(--warn); }
+#convoy small:empty { display: none; }
+@media (max-width: 600px) { #convoy { width: 180px; } #convoy .bar { gap: 6px; } }
+
 /* ── 밝은 행성(두인): 모래·하늘 위에서도 읽히게 ───── */
 body.bright #hud { --hud: #d2f4ff; --hud-dim: rgba(226, 246, 255, 0.88); }
 body.bright #location, body.bright #compass, body.bright #help, body.bright #toast, body.bright #lock {

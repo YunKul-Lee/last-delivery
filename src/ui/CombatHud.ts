@@ -1,3 +1,5 @@
+const DEFEAT_TEXT = 'VX-07 손상 — 재시도';
+
 const $ = (id: string) => document.getElementById(id)!;
 
 /** 교전 HUD: 실드·선체 막대, 조준 괄호, 화면 밖 적 화살표, 피격 번쩍임, 패배 문구. */
@@ -60,7 +62,8 @@ export class CombatHud {
     this.flashEl.classList.add('on');
   }
 
-  showDefeat(on: boolean) {
+  showDefeat(on: boolean, text = DEFEAT_TEXT) {
+    this.defeat.textContent = text;
     this.defeat.hidden = !on;
   }
 }

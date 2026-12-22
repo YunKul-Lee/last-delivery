@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { ShipView } from '../combat/Encounter';
 import type { EscortDef } from '../story/types';
-import { CONVOY_HP, EscortRun, routeLength, routePoint, type EscortEvent } from './escort';
+import { CONVOY_HP, EscortRun, routeLength, routePoint, type EscortEvent, landingOnConvoy } from './escort';
 
 const line = { speaker: '도굴꾼', text: 'x' };
 const def: EscortDef = {
@@ -167,4 +167,11 @@ test('arrives once after the last raid', () => {
   expect(r.state).toBe('arrived');
   expect(r.underway).toBe(false);
   expect(r.pos.z).toBe(300);
+});
+
+test('landingOnConvoy refuses the spot and the slide into it', () => {
+  const c = { x: 0, z: 0 };
+  expect(landingOnConvoy(c, 5, 0, 0, 0)).toBe(true);
+  expect(landingOnConvoy(c, 12, 0, -18, 0)).toBe(true); // 미끄러져 6m
+  expect(landingOnConvoy(c, 12, 0, 0, 0)).toBe(false);
 });
