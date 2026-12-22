@@ -154,7 +154,7 @@ export class ScenarioRunner {
     const step = this.step;
     if (!step || step.kind !== 'objective' || step.planet !== planet) return [];
     const c = step.condition;
-    const id = c.kind === 'interact' ? c.point : c.kind === 'carry' ? (this.holding ? c.to : c.from) : null;
+    const id = c.kind === 'interact' || c.kind === 'infiltrate' ? c.point : c.kind === 'carry' ? (this.holding ? c.to : c.from) : null;
     const p = id ? this.points.get(id) : undefined;
     return p ? [p] : [];
   }
@@ -166,6 +166,36 @@ export class ScenarioRunner {
     if (step.condition.kind !== 'defeat' && step.condition.kind !== 'escape') return null;
     const id = step.condition.encounter;
     return this.scenario.encounters.find((e) => e.id === id) ?? null;
+  }
+
+  /** 다음 목표가 교전이면 그 교전(이어하기 때 어디서 시작할지). */
+  upcomingEncounter(): EncounterDef | null {
+    const c = this.upcomingObjective()?.condition;
+    if (c?.kind !== 'defeat' && c?.kind !== 'escape') return null;
+    return this.scenario.encounters.find((e) => e.id === c.encounter) ?? null;
+  }
+
+  /** 이 행성이 무대인 아크의 잠입과, 지금이 그 전·중·후 어디인지(탐조등·다리·경보). 아크가 시작 전이면 null. */
+  infiltration(planet: string): { phase: 'before' | 'active' | 'after'; landing: PointDef } | null {
+    for (const arc of this.scenario.arcs) {
+      if (arc.planet !== planet) continue;
+      for (const [i, step] of arc.steps.entries()) {
+        if (step.kind !== 'objective' || step.condition.kind !== 'infiltrate') continue;
+        const landing = this.points.get(step.condition.landing);
+        if (!landing) continue;
+        if (this.s.arc === arc) return { landing, phase: this.s.stepIndex < i ? 'before' : this.s.stepIndex === i ? 'active' : 'after' };
+        if (this.s.flags.includes(`done:arc:${arc.id}`)) return { landing, phase: 'after' };
+      }
+    }
+    return null;
+  }
+
+  /** 잠입 단계인데 기지 밖이면(이어하기, 다시 이륙) 착륙 지점으로 안내한다. 문구는 그 지점에 내리는 단계의 것. */
+  guide(planet: string, onBase: boolean): { text: string; target: PointDef } | null {
+    const inf = this.infiltration(planet);
+    if (onBase || inf?.phase !== 'active') return null;
+    const land = this.s.arc?.steps.find((s) => s.kind === 'objective' && s.condition.kind === 'landNear' && s.condition.point === inf.landing.id);
+    return land?.kind === 'objective' ? { text: land.text, target: inf.landing } : null;
   }
 
   /** 지금 단계가 이 행성의 호위면 그 정의. */
@@ -257,6 +287,7 @@ export class ScenarioRunner {
       case 'reach':
         return e.type === 'reached' && e.point === c.point;
       case 'interact':
+      case 'infiltrate':
         return e.type === 'interacted' && e.point === c.point;
       case 'carry':
         if (e.type !== 'interacted') return false;

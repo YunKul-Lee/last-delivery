@@ -144,6 +144,8 @@ export const MATERIALS = {
   // ── belt (파편대 K-9) ─────────────────────
   asteroidRock: { color: 0x6b625c, roughness: 0.95, metalness: 0.05 },
   beltMetal: { color: 0x4a4038, roughness: 0.6, metalness: 0.6, procedural: { kind: 'panelsFine', repeat: [2, 2], normalScale: 0.8 } },
+  armorRhea: { color: 0xb8c4d8, roughness: 0.5, metalness: 0.12, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitRheaAccent: { color: 0xe8b52a, roughness: 0.5, metalness: 0.2 },
   alarmRed: { color: 0x200404, roughness: 0.4, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 3 },
   lampGlow: { color: 0x202018, roughness: 0.4, metalness: 0, emissive: 0xfff0c0, emissiveIntensity: 4 },
 

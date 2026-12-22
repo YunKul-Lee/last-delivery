@@ -125,7 +125,7 @@ test.each(['deliver', 'expose', 'deal'])('play-through choosing %s keeps earlier
   expect(STORY.clues.find((c) => c.id === 'nav-key')).toMatchObject({ name: '고대 항법 열쇠', planet: 'desert' });
   expect(flags).toEqual(expect.arrayContaining(['done:desert', 'done:arc:duin']));
   expect(r.arc).toBeNull();
-  expect(r.nextArc()).toBeNull();
+  expect(r.nextArc()?.id).toBe('belt');
 });
 
 test('haro line differs per choice', () => {

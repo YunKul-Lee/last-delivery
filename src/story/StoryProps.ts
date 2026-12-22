@@ -10,12 +10,13 @@ const BEACON_HEIGHT = 60;
 
 type Look = NonNullable<PointDef['look']>;
 /** npc 모습별 색 바꿈(기본 우주복 모델 하나를 다른 색으로). */
-const LOOKS: Record<Look, Partial<Record<MaterialId, MaterialId>>> = {
+export const LOOKS: Record<Look, Partial<Record<MaterialId, MaterialId>>> = {
   yuna: { armorWhite: 'armorYuna', suitAccent: 'suitYunaAccent' },
   miner: { armorWhite: 'armorMiner', suitAccent: 'suitMinerAccent' },
   scientist: { armorWhite: 'armorScientist', suitAccent: 'suitScientistAccent' },
   broker: { armorWhite: 'armorBroker', suitAccent: 'suitBrokerAccent' },
   salvager: { armorWhite: 'armorSalvager', suitAccent: 'suitSalvagerAccent' },
+  rhea: { armorWhite: 'armorRhea', suitAccent: 'suitRheaAccent' },
   archaeologist: { armorWhite: 'armorArchaeologist', suitAccent: 'suitArchaeologistAccent' },
 };
 

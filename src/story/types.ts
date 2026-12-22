@@ -23,7 +23,7 @@ export interface PointDef {
   /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
   fixture?: boolean;
   /** npc 모습. 없으면 유나. */
-  look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager' | 'archaeologist';
+  look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager' | 'archaeologist' | 'rhea';
   /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */
   revealAt?: number;
 }
@@ -39,6 +39,8 @@ export type Condition =
   | { kind: 'escape'; encounter: string; planet: string }
   /** 지점 위에서 정지 비행으로 끌어올리면(salvaged) 들고, 그 행성 착륙장에 내리면 끝. 들고 있음은 저장하지 않는다. */
   | { kind: 'salvage'; point: string; planet: string; carryText: string; liftLine: Line }
+  /** 섬을 건너 지점까지 가 상호작용하면 끝(잠입). landing: 기지 밖에 있을 때 안내할 착륙 지점. */
+  | { kind: 'infiltrate'; point: string; landing: string }
   /** 운반차가 길 끝에 닿으면(escorted) 끝. 진행은 저장하지 않는다. */
   | { kind: 'escort'; escort: string };
 
@@ -73,6 +75,14 @@ export interface EncounterDef {
   ceiling?: number;
   /** 적 기체 모양. 기본 drone. */
   craft?: 'drone' | 'hunter' | 'raider';
+  /** 추격 시작·재시도 위치 [x, z, yaw, 높이]. 없으면 행성 도착 지점. */
+  origin?: [number, number, number, number];
+  /** 아직 걷는 중일 때의 목표 줄. 있으면 우주선을 가리킨다. */
+  footText?: string;
+  /** 천장에 닿았을 때 안내 */
+  ceilingText?: string;
+  /** 추격 중 다른 곳에 내리려 할 때 안내 */
+  landText?: string;
 }
 
 /** 구간 호위 하나: 운반차가 route를 달리고, 정해진 꼭짓점에서 멈춰 습격을 치른다. 수치는 src/game/escort.ts에 있다. */
