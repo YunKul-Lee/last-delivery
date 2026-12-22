@@ -4,13 +4,7 @@ import { mesh } from '../assets/materials';
 import type { Input } from '../input/Input';
 import type { Collider } from '../world/terrain';
 import { world } from '../world/world';
-
-const WALK = 4.5;
-const RUN = 8.5;
-const GRAVITY = 18;
-const JUMP = 6.5;
-const RADIUS = 0.4;
-const STEP = 0.6;
+import { GRAVITY, RUN, stepWalker, WALK, type Walker } from './walker';
 
 /** 프리미티브로 조립한 우주복 캐릭터. 모델 정면은 +Z. */
 export class Player {
@@ -194,10 +188,6 @@ export class Player {
     const speed = input.boost ? RUN : WALK;
     const tx = amount > 0.05 ? (dx / Math.hypot(dx, dz)) * amount * speed : 0;
     const tz = amount > 0.05 ? (dz / Math.hypot(dx, dz)) * amount * speed : 0;
-    const accel = 1 - Math.exp(-(this.grounded ? 12 : 3) * dt);
-    this.velocity.x += (tx - this.velocity.x) * accel;
-    this.velocity.z += (tz - this.velocity.z) * accel;
-
     if (amount > 0.05) {
       const target = Math.atan2(dx, dz);
       let d = target - this.yaw;
@@ -205,38 +195,17 @@ export class Player {
       this.yaw += d * (1 - Math.exp(-14 * dt));
     }
 
-    // 수평 이동 + 충돌
-    let nx = p.x + this.velocity.x * dt;
-    let nz = p.z + this.velocity.z * dt;
-    for (const c of colliders) {
-      const ox = nx - c.x, oz = nz - c.z;
-      const d = Math.hypot(ox, oz);
-      const min = c.r + RADIUS;
-      if (d < min && d > 1e-4) {
-        nx = c.x + (ox / d) * min;
-        nz = c.z + (oz / d) * min;
-      }
-    }
-    if (world.terrain.ground(nx, nz) - p.y <= STEP || !this.grounded) {
-      p.x = nx;
-      p.z = nz;
-    }
-
-    // 수직(중력·점프)
-    if (this.grounded && input.jump) {
-      this.velocity.y = JUMP;
-      this.grounded = false;
-    }
-    this.velocity.y -= GRAVITY * dt;
-    p.y += this.velocity.y * dt;
-    const g = world.terrain.ground(p.x, p.z);
-    if (p.y <= g || (this.grounded && p.y - g < STEP)) {
-      p.y = g;
-      this.velocity.y = 0;
-      this.grounded = true;
-    } else {
-      this.grounded = false;
-    }
+    const v = this.velocity;
+    const w: Walker = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, grounded: this.grounded };
+    stepWalker(w, { x: tx, z: tz }, input.jump, dt, {
+      ground: (x, z) => world.terrain.ground(x, z),
+      colliders,
+      gravity: world.planet.gravity ?? GRAVITY,
+      solidSides: !!world.planet.islands,
+    });
+    p.set(w.x, w.y, w.z);
+    v.set(w.vx, w.vy, w.vz);
+    this.grounded = w.grounded;
 
     this.group.rotation.y = this.yaw;
     this.animate(dt);
