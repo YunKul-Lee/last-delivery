@@ -29,7 +29,7 @@ npm run build    # 타입 검사 + dist/ (정적 호스팅용, base: './')
 ```
 
 개발용 주소 옵션:
-- `?planet=<id>` — 그 행성에서 시작 (`vela3`, `ice`, `volcano`, `jungle`, `station`)
+- `?planet=<id>` — 그 행성에서 시작 (`vela3`, `ice`, `volcano`, `jungle`, `station`, `ocean`)
 - `?touch=1` — 모바일 UI 강제
 
 ## 조작
@@ -50,20 +50,22 @@ npm run build    # 타입 검사 + dist/ (정적 호스팅용, base: './')
 ## 구조
 ```
 src/
-  game/Game.ts           모드 전환(도보·비행·지도·워프), 프레임 루프, 이야기 연결
+  game/
+    Game.ts              모드 전환(도보·비행·지도·워프), 프레임 루프, 이야기 연결
+    chase.ts · salvage.ts   추격 시작·인양 규칙(순수 로직, 테스트 대상)
   core/                  렌더러(블룸 후처리), 3인칭 카메라
   entities/              우주복 캐릭터, 우주선(이륙·비행·착륙 상태)
   input/Input.ts         키보드·마우스·터치 조이스틱·버튼
   world/
     planets/             행성 데이터(PlanetDef) — 새 행성 = 파일 하나
-    extras/              행성 고유 요소(오로라, 용암, 정글 식물·포자)
+    extras/              행성 고유 요소(오로라, 용암, 정글, 정거장, 바다·수상 도시)
     PlanetScene.ts       PlanetDef로 하늘·지형·바위·착륙장·시설을 짓고 정리
     world.ts             지금 행성의 지형·충돌·위험 지대 창구
   map/                   우주 지도, 워프 규칙, 워프 터널 연출
   story/
     types.ts             시나리오 형식(아크·단계·지점·단서·조건)
     runner.ts            시나리오 진행기(순수 로직, 테스트 대상)
-    chapter1.ts · ignis.ts · verdant.ts   행성별 이야기 데이터
+    chapter1.ts · ignis.ts · verdant.ts · halo.ts · thalassa.ts   행성별 이야기 데이터
     save.ts              저장(판 3)
     StoryProps.ts        지점 소품·NPC·목표 빛기둥
   combat/                가벼운 비행 전투(드론, 조준, 실드)
