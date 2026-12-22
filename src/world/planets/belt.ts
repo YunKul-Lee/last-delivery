@@ -14,7 +14,7 @@ export const belt: PlanetDef = {
   fog: { color: 0x070912, near: 400, far: 2400 },
   light: {
     sunColor: 0xffe8cc, sunIntensity: 2,
-    hemiSky: 0x55658c, hemiGround: 0x2a2420, hemiIntensity: 0.6,
+    hemiSky: 0x6a7ba6, hemiGround: 0x4a3f3a, hemiIntensity: 1,
     envIntensity: 0.6, envFloor: 0x12131a,
   },
   terrain: { hillAmp: 0, hillFreq: 1, ridgeHeight: 0, flatRadius: 30, seed: 8 },

@@ -50,14 +50,15 @@ function sweep(n: number, along: number, half: number, r: number, period: number
   return { island: i.id, from: local(n, along, half), to: local(n, along, -half), r, period, phase, source: [sx, i.y + 9, sz] };
 }
 
+/** 빛은 무작정 달려도 때때로 들킬 만큼 넓다(belt.test.ts가 섬마다 위험도를 잰다). */
 export const LAMPS: Lamp[] = [
-  sweep(2, 0.5, 7, 3, 9, 0),
-  sweep(3, 0.5, 6.5, 3, 8, 0.3),
-  sweep(4, -3, 7.5, 2.6, 8, 0),
-  sweep(4, 4, 7.5, 2.6, 8, 0.5),
-  sweep(5, 0.5, 6, 2.8, 7, 0.2),
-  sweep(6, -8, 12, 3.2, 9, 0),
-  sweep(6, 1, 13, 3.2, 9, 0.5),
+  sweep(2, 1.5, 7, 4.4, 9, 0),
+  sweep(3, 0.5, 6.5, 4.2, 9, 0.3),
+  sweep(4, -3, 7.5, 3.6, 8, 0),
+  sweep(4, 4, 7.5, 3.6, 8, 0.5),
+  sweep(5, 1.5, 6, 4.4, 8, 0.2),
+  sweep(6, -8, 12, 4.2, 9, 0),
+  sweep(6, 1, 13, 4.2, 9, 0.5),
 ];
 
 /** 섬 윗면에서 가림 바위 꼭대기까지 */
@@ -70,7 +71,7 @@ const cover = (n: number, along: number, side: number, r = 1.2): Cover => {
 export const SHACK: Cover = { x: -12, z: -1142, r: 2.8, top: BASE.y + COVER_HEIGHT };
 /** 길(side 0) 바로 옆, 광원 쪽에 서서 길 위에 그늘을 만든다. */
 export const COVERS: Cover[] = [
-  SHACK, cover(2, 0.5, 2.4), cover(4, 0.5, 2.6, 1.4), cover(5, 0.5, 2.4), cover(6, -4, 3, 1.6), cover(6, 5, -4, 1.6)];
+  SHACK, cover(2, -3, 2.4), cover(4, 0.5, 2.6, 1.4), cover(5, -3, 2.4), cover(6, -4, 3, 1.6), cover(6, 5, -4, 1.6)];
 
 /** 들키거나 떨어졌을 때 다시 서는 자리: 섬마다 들어오는 쪽 가장자리. yaw는 다음 섬 쪽. */
 export const SAFE: Record<string, { x: number; z: number; yaw: number }> = {

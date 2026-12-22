@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { stepWalker, WALK, type Walker } from '../../entities/walker';
-import { CHEST, inBeam } from '../../game/stealth';
+import { RUN, stepWalker, WALK, type Walker } from '../../entities/walker';
+import { CHEST, inBeam, StealthRun } from '../../game/stealth';
 import { islandAt, type Island } from '../islands';
 import { world } from '../world';
 import {
@@ -138,6 +138,54 @@ test('every lit island needs care: its middle is swept', () => {
     let hits = 0;
     for (let t = 0; t < LONGEST; t += 0.1) for (let k = -0.8; k <= 0.8; k += 0.2) if (lit(i.id, i.x + (SAFE[i.id].x - i.x) * k, i.z + (SAFE[i.id].z - i.z) * k, t)) hits++;
     expect(hits, i.id).toBeGreaterThan(10);
+  }
+});
+
+const STARTS = 0.25;
+/** 섬 n을 들어온 가장자리에서 나갈 가장자리까지 똑바로 달릴 때, 출발 시각(STARTS초 간격)마다 게이지의 최댓값. */
+function dashes(n: number, speed: number) {
+  const i = PATH[n], a = SAFE[i.id], b = PATH[n + 1] ?? { ...CELL };
+  const len = Math.hypot(b.x - i.x, b.z - i.z);
+  const out = PATH[n + 1] ? { x: i.x + ((b.x - i.x) / len) * (i.r - 1), z: i.z + ((b.z - i.z) / len) * (i.r - 1) } : CELL;
+  const legs = [{ x: i.x, z: i.z }, out];
+  const peaks: number[] = [];
+  for (let t0 = 0; t0 < LONGEST * 2; t0 += STARTS) {
+    const run = new StealthRun({ islands: ISLANDS, safe: SAFE, lamps: LAMPS, covers: COVERS }, i.id);
+    run.idle(t0);
+    const p = { x: a.x, y: i.y, z: a.z, grounded: true };
+    let hit = false, peak = 0;
+    for (const to of legs) {
+      while (!hit && Math.hypot(to.x - p.x, to.z - p.z) > 0.2) {
+        const d = Math.hypot(to.x - p.x, to.z - p.z), k = Math.min(1, speed / 60 / d);
+        p.x += (to.x - p.x) * k;
+        p.z += (to.z - p.z) * k;
+        hit = run.update(1 / 60, p, true) === 'caught';
+        peak = Math.max(peak, run.gauge);
+      }
+    }
+    peaks.push(hit ? 1 : peak);
+  }
+  return peaks;
+}
+
+test('running blindly through every lit island is a gamble, not a free pass and not hopeless', () => {
+  for (let n = 2; n < PATH.length; n++) {
+    const peaks = dashes(n, RUN);
+    const risk = peaks.filter((g) => g === 1).length / peaks.length;
+    expect(risk, PATH[n].id).toBeGreaterThanOrEqual(0.15);
+    expect(risk, PATH[n].id).toBeLessThanOrEqual(0.7);
+  }
+});
+
+test('waiting for the right moment makes every dash safe', () => {
+  for (let n = 2; n < PATH.length; n++) {
+    let row = 0, best = 0;
+    for (const g of dashes(n, RUN)) {
+      row = g <= 0.5 ? row + STARTS : 0;
+      best = Math.max(best, row);
+    }
+    // 빛이 지나간 뒤 1.5초 안에만 출발하면 게이지가 반도 차지 않는다
+    expect(best, PATH[n].id).toBeGreaterThanOrEqual(1.5);
   }
 });
 

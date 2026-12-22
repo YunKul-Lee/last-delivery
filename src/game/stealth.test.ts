@@ -20,12 +20,12 @@ test('lampCenter goes there and back at constant speed', () => {
   expect(lampCenter({ ...l, phase: 0.25 }, 0).x).toBeCloseTo(0);
 });
 
-test.each([1 / 60, 0.05])('standing in the light fills the gauge in one second (dt %f)', (dt) => {
+test.each([1 / 60, 0.05])('standing in the light fills the gauge in 0.8 seconds (dt %f)', (dt) => {
   const run = make();
   let caughtAt = 0;
   for (let t = dt; t < 1.5; t += dt) if (run.update(dt, at(0), true) === 'caught') caughtAt = t;
-  expect(caughtAt).toBeGreaterThan(0.94);
-  expect(caughtAt).toBeLessThan(1.06);
+  expect(caughtAt).toBeGreaterThan(0.76);
+  expect(caughtAt).toBeLessThan(0.86);
 });
 
 test.each([1 / 60, 0.05])('brushing the light for half a second is safe and calms down (dt %f)', (dt) => {
@@ -86,7 +86,7 @@ test('caught and falling in the same moment respawn once', () => {
   const { out } = drain(run, at(0, FALL_Y - 1, false), 3);
   expect(out).toEqual(['fell', 'respawn']);
   const again = make();
-  for (let i = 0; i < 59; i++) again.update(1 / 60, at(0), true);
+  for (let i = 0; i < 47; i++) again.update(1 / 60, at(0), true);
   const events: StealthEvent[] = [];
   for (let i = 0; i < 10; i++) {
     const e = again.update(1 / 60, at(0), true);

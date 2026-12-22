@@ -43,7 +43,7 @@ function islandGeometry(i: Island): THREE.BufferGeometry {
   const seg = Math.max(18, Math.round(i.r * 1.1));
   const depth = 7 + i.r * 0.85;
   // [반경 비율, 깊이 비율]
-  const rows: [number, number][] = [[0.5, 0], [1, 0], [1.02, 0.1], [0.86, 0.34], [0.6, 0.62], [0.3, 0.86]];
+  const rows: [number, number][] = [[0.5, 0], [1, 0], [0.97, 0.12], [0.84, 0.36], [0.6, 0.62], [0.3, 0.86]];
   const pos: number[] = [0, 0, 0];
   const idx: number[] = [];
   rows.forEach(([k, d], j) => {
@@ -52,7 +52,8 @@ function islandGeometry(i: Island): THREE.BufferGeometry {
       const c = Math.cos(a), q = Math.sin(a);
       const wob = noise3(i.x + c * 2.3, j * 1.7, i.z + q * 2.3);
       // 윗면 테두리는 충돌 원판과 0.25m 안으로만 어긋난다
-      const r = j < 2 ? i.r * k + (j === 1 ? wob * 0.25 : 0) : i.r * k * (1 + wob * 0.28);
+      // 옆면은 안쪽으로만 들어간다(밖으로 튀어나오면 밟을 수 있는 땅처럼 보인다)
+      const r = j < 2 ? i.r * k + (j === 1 ? wob * 0.25 : 0) : i.r * k * (1 - Math.abs(wob) * 0.25);
       pos.push(c * r, -depth * d + (j < 2 ? 0 : wob * depth * 0.1), q * r);
     }
   });
@@ -269,7 +270,7 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
     ...LAMPS.map((l): V3 => [l.source[0], l.source[1] + 0.85, l.source[2]]),
     [REAR.x - 20, 3.5, REAR.z - 8],
   ];
-  group.add(new THREE.Mesh(merged(alarmAt.map((p) => new THREE.SphereGeometry(0.26, 10, 8).translate(...p))), alarmMat));
+  group.add(new THREE.Mesh(merged(alarmAt.map((p) => new THREE.SphereGeometry(0.18, 10, 8).translate(...p))), alarmMat));
 
   // ── 지름길 다리(문이 열렸을 때만)
   const deck = ISLANDS.filter((i) => i.gated);

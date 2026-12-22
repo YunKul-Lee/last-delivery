@@ -1,7 +1,7 @@
 import { islandAt, type Island } from '../world/islands';
 
 /** 빛 속에서 이만큼 지나면 들킨다(초) */
-export const DETECT_SECONDS = 1;
+export const DETECT_SECONDS = 0.8;
 /** 가득 찬 게이지가 어둠 속에서 다 빠지는 시간(초) */
 export const CALM_SECONDS = 1.5;
 /** 들키거나 떨어진 뒤 다시 서기까지(초) */
@@ -144,7 +144,7 @@ export class StealthRun {
       return !!i && inBeam(l, this.clock, chest, i.y, this.layout.covers);
     });
     this.gauge = Math.max(0, Math.min(1, this.gauge + (seen ? dt / DETECT_SECONDS : -dt / CALM_SECONDS)));
-    // 1/60을 60번 더해도 1에 못 미치는 부동소수 오차를 봐준다
+    // 1/60씩 더하면 1에 못 미치는 부동소수 오차를 봐준다
     return this.gauge > 1 - 1e-6 ? this.stop('caught') : null;
   }
 
