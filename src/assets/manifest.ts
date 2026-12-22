@@ -141,6 +141,12 @@ export const MATERIALS = {
   convoyBody: { color: 0x66755f, roughness: 0.7, metalness: 0.25, vertexColors: true, procedural: { kind: 'panelsFine', repeat: [2, 1], normalScale: 0.6 } },
   convoyTrim: { color: 0xe0a83c, roughness: 0.5, metalness: 0.3 },
 
+  // ── belt (파편대 K-9) ─────────────────────
+  asteroidRock: { color: 0x6b625c, roughness: 0.95, metalness: 0.05 },
+  beltMetal: { color: 0x4a4038, roughness: 0.6, metalness: 0.6, procedural: { kind: 'panelsFine', repeat: [2, 2], normalScale: 0.8 } },
+  alarmRed: { color: 0x200404, roughness: 0.4, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 3 },
+  lampGlow: { color: 0x202018, roughness: 0.4, metalness: 0, emissive: 0xfff0c0, emissiveIntensity: 4 },
+
   // ── combat ───────────────────────────────
   droneHull: { color: 0x2a2d33, roughness: 0.45, metalness: 0.8, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   droneEye: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 4 },

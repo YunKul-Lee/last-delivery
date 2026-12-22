@@ -55,7 +55,7 @@ export interface PlanetDef {
   bright?: boolean;
   /** 재생은 오디오 시스템이 생기면 */
   bgm?: string;
-  sky: { top: number; horizon: number; sunColor: number; sunDir: [number, number, number]; starOpacity: number };
+  sky: { top: number; horizon: number; sunColor: number; sunDir: [number, number, number]; starOpacity: number; /** 발아래 하늘에도 별을 둔다(떠 있는 섬) */ starsBelow?: boolean };
   fog: { color: number; near: number; far: number };
   light: {
     sunColor: number; sunIntensity: number;

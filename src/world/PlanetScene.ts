@@ -155,7 +155,7 @@ export class PlanetScene {
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3().randomDirection();
-      v.y = Math.abs(v.y) * 0.9 + 0.1; // 위쪽 하늘에만
+      if (!this.def.sky.starsBelow) v.y = Math.abs(v.y) * 0.9 + 0.1; // 위쪽 하늘에만
       v.normalize().multiplyScalar(1400);
       pos.set([v.x, v.y, v.z], i * 3);
     }
