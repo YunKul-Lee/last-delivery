@@ -319,7 +319,7 @@ export class Ship {
   /** 지면으로부터의 높이(다리 바닥 기준) */
   get altitude() {
     const p = this.group.position;
-    return p.y - world.terrain.ground(p.x, p.z);
+    return p.y - world.flightGround(p.x, p.z);
   }
 
   get speed() {
@@ -329,7 +329,7 @@ export class Ship {
   /** 추격 천장에 닿아 있는지. */
   get atCeiling() {
     const p = this.group.position;
-    return this.ceiling != null && p.y >= world.terrain.ground(p.x, p.z) + this.ceiling - 0.5;
+    return this.ceiling != null && p.y >= world.flightGround(p.x, p.z) + this.ceiling - 0.5;
   }
 
   /** 위치를 보정 위치로 옮기고, 보정 방향으로 파고드는 수평 속도를 없앤다. */
@@ -439,13 +439,13 @@ export class Ship {
         }
         // 추격 중 천장: 위에 있으면 부드럽게 끌어내리고 더 오르지 못하게
         if (this.ceiling != null) {
-          const top = world.terrain.ground(p.x, p.z) + this.ceiling;
+          const top = world.flightGround(p.x, p.z) + this.ceiling;
           if (p.y > top) {
             p.y += (top - p.y) * ease(4);
             this.velocity.y = Math.min(0, this.velocity.y);
           }
         }
-        const floor = world.terrain.ground(p.x, p.z) + MIN_CLEAR;
+        const floor = world.flightGround(p.x, p.z) + MIN_CLEAR;
         if (p.y < floor) {
           p.y = floor;
           this.velocity.y = Math.max(0, this.velocity.y);

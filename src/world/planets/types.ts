@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { MaterialId } from '../../assets/manifest';
+import type { Island } from '../islands';
 import type { Terrain, TerrainParams } from '../terrain';
 
 export type FacilityKind = 'tower' | 'hangar' | 'containers' | 'tanks' | 'antenna' | 'floodlights';
@@ -88,6 +89,14 @@ export interface PlanetDef {
   roofs?: { x: number; z: number; w: number; d: number; height: number }[];
   /** 걷기·착륙할 수 있는 갑판(축 정렬 직사각형: 중심·폭 x·깊이 z)의 합. 없으면 제한 없음. 밖은 물. */
   decks?: { x: number; z: number; w: number; d: number }[];
+  /** 중력(m/s²). 없으면 기본(walker.ts GRAVITY). */
+  gravity?: number;
+  /** 허공에 떠 있는 섬들. 있으면 terrain 대신 이것이 바닥이고, 섬 밖은 떨어지는 허공이다. */
+  islands?: Island[];
+  /** 있으면 이 원들 안에만 착륙할 수 있다. */
+  landingZones?: { x: number; z: number; r: number }[];
+  /** 착륙 구역 밖에서 내리려 할 때 안내 */
+  landingDenied?: string;
   /** 이 행성에만 있는 요소(물, 오로라 등) */
   extras?: (ctx: ExtrasContext) => ExtrasHandle;
 }

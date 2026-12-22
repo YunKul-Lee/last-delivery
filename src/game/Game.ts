@@ -358,7 +358,7 @@ export class Game {
     if (arrival === 'airborne') {
       if (def.arrival) {
         const [ax, az, ayaw, ah] = def.arrival;
-        this.ship.placeAirborne(ax, az, ayaw, world.terrain.ground(ax, az) + ah);
+        this.ship.placeAirborne(ax, az, ayaw, world.flightGround(ax, az) + ah);
       } else this.ship.placeAirborne(sx, sz, syaw, PAD_TOP + ARRIVAL_HEIGHT);
       this.player.setVisible(false);
       this.mode = 'ship';
@@ -695,7 +695,7 @@ export class Game {
     }
     if (!this.combat) {
       if (ship.state !== 'flying' || ship.group.position.y - PAD_TOP < def.startAltitude) return;
-      const ground = (x: number, z: number) => world.terrain.ground(x, z);
+      const ground = (x: number, z: number) => world.flightGround(x, z);
       const p0 = ship.group.position;
       const o = chaseOrigin(def, this.planet.def.arrival, { x: p0.x, y: p0.y, z: p0.z, yaw: ship.yaw }, ground);
       if (Math.hypot(o.x - p0.x, o.z - p0.z) > 1 || Math.abs(o.y - p0.y) > 1) ship.placeAirborne(o.x, o.z, o.yaw, o.y);

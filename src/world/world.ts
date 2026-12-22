@@ -1,3 +1,4 @@
+import { flightHeight, islandTerrain } from './islands';
 import { vela3 } from './planets/vela3';
 import type { PlanetDef } from './planets/types';
 import { makeTerrain, type Collider, type Terrain } from './terrain';
@@ -14,7 +15,13 @@ export const world: {
   planet: PlanetDef;
   terrain: Terrain;
   colliders: Collider[];
+  /** 문이 열려 다리(gated 섬)를 딛을 수 있는지. 행성이 바뀌면 닫힌다. */
+  gateOpen: boolean;
   set(def: PlanetDef, colliders: Collider[]): void;
+  /** 비행의 기준 높이. 섬 행성에서는 허공 대신 부드럽게 이어지는 높이, 나머지는 딛는 높이. */
+  flightGround(x: number, z: number): number;
+  /** 착륙 구역(landingZones) 안인지. 구역이 없는 행성은 늘 true. */
+  inLandingZone(x: number, z: number): boolean;
   /** 지금 행성의 위험 지대(용암) 안인지. pad만큼 넓혀 본다(우주선 다리 폭 등). */
   inHazard(x: number, z: number, pad?: number): boolean;
   /** 착륙을 막을지: 지금 위치와, 착륙 중 미끄러져 닿을 곳(속도/3, Ship 착륙 감속 exp(-3t))을 우주선 폭만큼 넓혀 본다. */
@@ -43,10 +50,18 @@ export const world: {
   planet: vela3,
   terrain: makeTerrain(vela3.terrain),
   colliders: [],
+  gateOpen: false,
   set(def, colliders) {
     this.planet = def;
-    this.terrain = makeTerrain(def.terrain);
+    this.gateOpen = false;
+    this.terrain = def.islands ? islandTerrain(def.islands, () => this.gateOpen) : makeTerrain(def.terrain);
     this.colliders = colliders;
+  },
+  flightGround(x, z) {
+    return this.planet.islands ? flightHeight(this.planet.islands, x, z) : this.terrain.ground(x, z);
+  },
+  inLandingZone(x, z) {
+    return this.planet.landingZones?.some((l) => Math.hypot(x - l.x, z - l.z) <= l.r) ?? true;
   },
   inHazard(x, z, pad = 0) {
     return (this.planet.hazards ?? []).some((h) => Math.hypot(x - h.x, z - h.z) < h.r + pad);
@@ -96,6 +111,8 @@ export const world: {
   landingProblem(x, z, vx, vz, y) {
     if (!this.onDeck(x, z, 4.2)) return '물 위에는 착륙할 수 없습니다';
     if (this.overWater(x, z, vx, vz)) return '속도를 줄이세요';
+    if (!this.inLandingZone(x, z)) return this.planet.landingDenied ?? '착륙할 수 없는 지형입니다';
+    if (!this.inLandingZone(x + vx / 3, z + vz / 3)) return '속도를 줄이세요';
     return this.landingBlocked(x, z, vx, vz, y) ? '착륙할 수 없는 지형입니다' : null;
   },
   overWater(x, z, vx, vz) {
@@ -122,14 +139,14 @@ export const world: {
   },
   pillarAt(x, z, y) {
     return (this.planet.hazards ?? []).some(
-      (h) => h.height != null && Math.hypot(x - h.x, z - h.z) < h.r && y - this.terrain.ground(h.x, h.z) < h.height,
+      (h) => h.height != null && Math.hypot(x - h.x, z - h.z) < h.r && y - this.flightGround(h.x, h.z) < h.height,
     );
   },
   pushOut(x, z, y, pad) {
     // 줄기끼리는 멀리 떨어져 있지만, 밀린 곳이 다른 줄기에 걸릴 수 있어 두 번 본다
     for (let pass = 0; pass < 2; pass++) {
       for (const h of this.planet.hazards ?? []) {
-        if (h.height == null || y - this.terrain.ground(h.x, h.z) >= h.height) continue;
+        if (h.height == null || y - this.flightGround(h.x, h.z) >= h.height) continue;
         const dx = x - h.x;
         const dz = z - h.z;
         const d = Math.hypot(dx, dz);
