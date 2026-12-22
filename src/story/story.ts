@@ -12,6 +12,7 @@ export function mergeScenarios(...parts: Scenario[]): Scenario {
     points: parts.flatMap((p) => p.points),
     clues: parts.flatMap((p) => p.clues),
     encounters: parts.flatMap((p) => p.encounters),
+    escorts: parts.flatMap((p) => p.escorts ?? []),
   };
 }
 

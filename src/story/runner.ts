@@ -1,4 +1,4 @@
-import type { Arc, ClueDef, Condition, EncounterDef, GameEvent, Line, ObjectiveStep, PointDef, RunnerOutput, SaveState, Scenario, Step } from './types';
+import type { Arc, ClueDef, Condition, EncounterDef, EscortDef, GameEvent, Line, ObjectiveStep, PointDef, RunnerOutput, SaveState, Scenario, Step } from './types';
 
 interface Progress {
   arc: Arc | null;
@@ -168,6 +168,28 @@ export class ScenarioRunner {
     return this.scenario.encounters.find((e) => e.id === id) ?? null;
   }
 
+  /** 지금 단계가 이 행성의 호위면 그 정의. */
+  activeEscort(planet: string): EscortDef | null {
+    const p = this.escortPhase(planet);
+    return p?.phase === 'active' ? p.def : null;
+  }
+
+  /** 이 행성이 무대인 아크의 호위와, 지금이 그 전·중·후 어디인지(운반차를 어디에 세울지). 아크가 시작 전이면 null. */
+  escortPhase(planet: string): { def: EscortDef; phase: 'before' | 'active' | 'after' } | null {
+    for (const arc of this.scenario.arcs) {
+      if (arc.planet !== planet) continue;
+      for (const [i, step] of arc.steps.entries()) {
+        if (step.kind !== 'objective' || step.condition.kind !== 'escort') continue;
+        const id = step.condition.escort;
+        const def = this.scenario.escorts?.find((e) => e.id === id);
+        if (!def) continue;
+        if (this.s.arc === arc) return { def, phase: this.s.stepIndex < i ? 'before' : this.s.stepIndex === i ? 'active' : 'after' };
+        if (this.s.flags.includes(`done:arc:${arc.id}`)) return { def, phase: 'after' };
+      }
+    }
+    return null;
+  }
+
   /** 지금 목표 위치. id는 지점 id(착륙장은 null). */
   target(): { id: string | null; planet: string; x: number; z: number } | null {
     const step = this.step;
@@ -175,6 +197,11 @@ export class ScenarioRunner {
     const c = step.condition;
     if (c.kind === 'landOnPad' || c.kind === 'escape' || (c.kind === 'salvage' && this.holding)) return { id: null, planet: c.planet, x: 0, z: 0 };
     if (c.kind === 'defeat') return null;
+    if (c.kind === 'escort') {
+      // 움직이는 운반차 자리는 Game이 덮는다
+      const start = this.scenario.escorts?.find((e) => e.id === c.escort)?.route[0];
+      return start ? { id: null, planet: step.planet, x: start[0], z: start[1] } : null;
+    }
     const id = c.kind === 'carry' ? (this.holding ? c.to : c.from) : c.point;
     const p = this.points.get(id);
     return p ? { id: p.id, planet: p.planet, x: p.x, z: p.z } : null;
@@ -216,6 +243,7 @@ export class ScenarioRunner {
       case 'landOnPad':
       case 'defeat':
       case 'escape':
+      case 'escort':
         return [];
       case 'salvage':
         return this.holding ? [] : [c.point];
@@ -245,6 +273,8 @@ export class ScenarioRunner {
       case 'landOnPad':
       case 'escape':
         return e.type === 'landed' && e.planet === c.planet && Math.hypot(e.x, e.z) <= PAD_LAND_RADIUS;
+      case 'escort':
+        return e.type === 'escorted' && e.escort === c.escort;
       case 'defeat':
         if (e.type === 'destroyed' && e.encounter === c.encounter) this.moved++;
         return this.moved >= c.count;

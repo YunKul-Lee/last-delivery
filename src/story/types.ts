@@ -38,7 +38,9 @@ export type Condition =
   /** 교전에 쫓기다 그 행성 착륙장에 내리면 끝(추격). */
   | { kind: 'escape'; encounter: string; planet: string }
   /** 지점 위에서 정지 비행으로 끌어올리면(salvaged) 들고, 그 행성 착륙장에 내리면 끝. 들고 있음은 저장하지 않는다. */
-  | { kind: 'salvage'; point: string; planet: string; carryText: string; liftLine: Line };
+  | { kind: 'salvage'; point: string; planet: string; carryText: string; liftLine: Line }
+  /** 운반차가 길 끝에 닿으면(escorted) 끝. 진행은 저장하지 않는다. */
+  | { kind: 'escort'; escort: string };
 
 export type ObjectiveStep = { id: string; kind: 'objective'; text: string; planet: string; condition: Condition };
 
@@ -98,6 +100,7 @@ export interface Scenario {
   points: PointDef[];
   clues: ClueDef[];
   encounters: EncounterDef[];
+  escorts?: EscortDef[];
 }
 
 export type GameEvent =
@@ -106,7 +109,8 @@ export type GameEvent =
   | { type: 'interacted'; point: string }
   | { type: 'landed'; planet: string; x: number; z: number }
   | { type: 'destroyed'; encounter: string }
-  | { type: 'salvaged'; point: string };
+  | { type: 'salvaged'; point: string }
+  | { type: 'escorted'; escort: string };
 
 export type RunnerOutput =
   | { type: 'say'; lines: Line[] }

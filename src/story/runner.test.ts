@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { NO_CONTRACT, ScenarioRunner } from './runner';
+import { mergeScenarios } from './story';
 import type { Scenario } from './types';
 
 const mini: Scenario = {
@@ -474,4 +475,85 @@ test('resume while carrying restarts the salvage', () => {
   expect(again.salvage?.carrying).toBe(false);
   expect(again.activePoints('ocean').map((p) => p.id)).toEqual(['wreck']);
   expect(again.objectiveText()).toBe('인양하세요');
+});
+
+// ── 호위(escort)
+const escortScenario = (): Scenario => ({
+  encounters: [],
+  clues: [],
+  points: [],
+  escorts: [{ id: 'esc', planet: 'desert', route: [[20, -640], [30, -24]], raids: [], lowLine: { speaker: '하로', text: 'x' } }],
+  arcs: [
+    {
+      id: 'd',
+      planet: 'desert',
+      requires: [],
+      steps: [
+        { id: 'd-say', kind: 'say', lines: [{ speaker: '하로', text: 'x' }] },
+        { id: 'd-escort', kind: 'objective', text: '운반차를 지키세요', planet: 'desert', condition: { kind: 'escort', escort: 'esc' } },
+        { id: 'd-pad', kind: 'objective', text: '착륙장에 내리세요', planet: 'desert', condition: { kind: 'landOnPad', planet: 'desert' } },
+        { id: 'd-end', kind: 'end' },
+      ],
+    },
+  ],
+});
+const atEscort = () => {
+  const r = new ScenarioRunner(escortScenario());
+  r.start('desert');
+  r.handle({ type: 'dialogueDone' });
+  return r;
+};
+
+test('escorted completes the escort step and saves', () => {
+  const r = atEscort();
+  expect(r.handle({ type: 'escorted', escort: 'other' })).toEqual([]);
+  expect(r.step?.id).toBe('d-escort');
+  const out = r.handle({ type: 'escorted', escort: 'esc' });
+  expect(out.map((o) => o.type)).toEqual(['save', 'objective']);
+  expect(r.step?.id).toBe('d-pad');
+});
+
+test('escort step targets the route start and shows its text', () => {
+  const r = atEscort();
+  expect(r.target()).toEqual({ id: null, planet: 'desert', x: 20, z: -640 });
+  expect(r.objectiveText()).toBe('운반차를 지키세요');
+  expect(r.activePoints('desert')).toEqual([]);
+});
+
+test('activeEscort only on its planet and step', () => {
+  const r = atEscort();
+  expect(r.activeEscort('desert')?.id).toBe('esc');
+  expect(r.activeEscort('ocean')).toBeNull();
+  expect(r.activeEncounter('desert')).toBeNull();
+  r.handle({ type: 'escorted', escort: 'esc' });
+  expect(r.activeEscort('desert')).toBeNull();
+});
+
+test('escortPhase goes before → active → after and stays after once the arc is done', () => {
+  const r = new ScenarioRunner(escortScenario());
+  expect(r.escortPhase('desert')).toBeNull();
+  r.start('desert');
+  expect(r.escortPhase('desert')?.phase).toBe('before');
+  expect(r.escortPhase('ocean')).toBeNull();
+  r.handle({ type: 'dialogueDone' });
+  expect(r.escortPhase('desert')).toMatchObject({ phase: 'active', def: { id: 'esc' } });
+  r.handle({ type: 'escorted', escort: 'esc' });
+  expect(r.escortPhase('desert')?.phase).toBe('after');
+  r.handle({ type: 'landed', planet: 'desert', x: 0, z: 0 });
+  expect(r.arc).toBeNull();
+  expect(r.escortPhase('desert')?.phase).toBe('after');
+});
+
+test('resume on the escort step starts it over; resume after it does not', () => {
+  const r = atEscort();
+  expect(new ScenarioRunner(escortScenario(), r.state).escortPhase('desert')?.phase).toBe('active');
+  r.handle({ type: 'escorted', escort: 'esc' });
+  const later = new ScenarioRunner(escortScenario(), r.state);
+  expect(later.escortPhase('desert')?.phase).toBe('after');
+  expect(later.activeEscort('desert')).toBeNull();
+});
+
+test('mergeScenarios keeps escorts', () => {
+  const none: Scenario = { arcs: [], points: [], clues: [], encounters: [] };
+  expect(mergeScenarios(none, escortScenario()).escorts?.map((e) => e.id)).toEqual(['esc']);
 });
