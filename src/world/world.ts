@@ -37,6 +37,8 @@ export const world: {
   clampToDecks(x: number, z: number, pad: number): { x: number; z: number };
   /** 높이 있는 막힌 원(줄기) 아래에서 겹치면 pad만큼 넓힌 원 밖 가장 가까운 곳으로. 안 겹치면 그대로. */
   pushOut(x: number, z: number, y: number, pad: number): { x: number; z: number };
+  /** 높이 있는 막힌 원(기둥·석상) 속인지. */
+  pillarAt(x: number, z: number, y: number): boolean;
 } = {
   planet: vela3,
   terrain: makeTerrain(vela3.terrain),
@@ -117,6 +119,11 @@ export const world: {
       }
     }
     return best;
+  },
+  pillarAt(x, z, y) {
+    return (this.planet.hazards ?? []).some(
+      (h) => h.height != null && Math.hypot(x - h.x, z - h.z) < h.r && y - this.terrain.ground(h.x, h.z) < h.height,
+    );
   },
   pushOut(x, z, y, pad) {
     // 줄기끼리는 멀리 떨어져 있지만, 밀린 곳이 다른 줄기에 걸릴 수 있어 두 번 본다

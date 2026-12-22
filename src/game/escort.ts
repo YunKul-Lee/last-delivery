@@ -13,8 +13,8 @@ export const LOW_HP = 30;
 /** 재시도할 때 우주선을 두는 곳: 길을 따라 이만큼 뒤, 지면 위 이 높이. */
 const RETRY_BACK = 60;
 const RETRY_HEIGHT = 30;
-/** 우주선이 내려앉을 수 없는 운반차 둘레 */
-const CONVOY_CLEARANCE = 8;
+/** 우주선이 내려앉을 수 없는 운반차 둘레: 날개 반폭 6.6 + 운반차 반길이 3.8 */
+const CONVOY_CLEARANCE = 11;
 /** 적이 겨누는 곳(바닥 위) */
 const WARD_HEIGHT = 2;
 
@@ -79,6 +79,7 @@ export class EscortRun {
     private ground: (x: number, z: number) => number,
     private rng: () => number = Math.random,
     private push?: EncounterOpts['push'],
+    private blocked?: EncounterOpts['blocked'],
   ) {
     this.moveTo(0);
   }
@@ -127,7 +128,7 @@ export class EscortRun {
     }
     this.state = 'raid';
     const up = (h: number) => this.pos.clone().setY(this.pos.y + h);
-    this.enc = new Encounter(next.raiders, { pos: up(25), yaw: this.yaw }, this.ground, this.rng, { push: this.push, ward: { pos: up(WARD_HEIGHT) } });
+    this.enc = new Encounter(next.raiders, { pos: up(25), yaw: this.yaw }, this.ground, this.rng, { push: this.push, blocked: this.blocked, ward: { pos: up(WARD_HEIGHT) } });
     return [{ type: 'raidStart', raid: this.raid }];
   }
 

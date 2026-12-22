@@ -316,3 +316,44 @@ test('ruin landing zone is open and the altar is a short walk from Isar', async 
   expect(walk).toBeLessThan(120);
   world.set(getPlanet('vela3')!, []);
 });
+
+test('pillarAt is true only inside a standing pillar', async () => {
+  const { world } = await import('../world');
+  const { AVENUE } = await import('./desertLayout');
+  world.set(getPlanet('desert')!, []);
+  const p = AVENUE[0];
+  const g = world.terrain.ground(p.x, p.z);
+  expect(world.pillarAt(p.x, p.z, g + 5)).toBe(true);
+  expect(world.pillarAt(p.x, p.z, g + p.height + 1)).toBe(false);
+  expect(world.pillarAt(p.x + p.r + 1, p.z, g + 5)).toBe(false);
+  world.set(getPlanet('vela3')!, []);
+});
+
+test('an undefended convoy lasts 30–50 s at every real raid stop', async () => {
+  const { world } = await import('../world');
+  const { DUIN } = await import('../../story/duin');
+  const { EscortRun } = await import('../../game/escort');
+  const { Vector3 } = await import('three');
+  world.set(getPlanet('desert')!, []);
+  let seed = 11;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const run = new EscortRun(DUIN.escorts![0], (x, z) => world.terrain.ground(x, z), rng, (x, z, y) => world.pushOut(x, z, y, 4), (x, z, y) => world.pillarAt(x, z, y));
+  const near = () => ({ pos: run.pos.clone().setY(run.pos.y + 30), vel: new Vector3(), yaw: 0 });
+  const far = { pos: new Vector3(5000, 100, 0), vel: new Vector3(), yaw: 0 };
+  for (let raid = 0; raid < 3; raid++) {
+    for (let i = 0; i < 3000 && run.state !== 'raid'; i++) run.update(1 / 60, near(), true, false);
+    expect(run.raid).toBe(raid);
+    run.hp = 100;
+    let t = 0;
+    while (run.state === 'raid' && t < 60) {
+      run.update(1 / 60, far, true, false);
+      t += 1 / 60;
+    }
+    expect(t, `raid ${raid}`).toBeGreaterThan(30);
+    expect(t, `raid ${raid}`).toBeLessThan(50);
+    run.retry();
+    for (const d of run.enc!.drones) d.alive = false;
+    run.update(1 / 60, near(), true, false);
+  }
+  world.set(getPlanet('vela3')!, []);
+});

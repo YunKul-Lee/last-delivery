@@ -175,3 +175,7 @@ test('landingOnConvoy refuses the spot and the slide into it', () => {
   expect(landingOnConvoy(c, 12, 0, -18, 0)).toBe(true); // 미끄러져 6m
   expect(landingOnConvoy(c, 12, 0, 0, 0)).toBe(false);
 });
+
+test('landingOnConvoy keeps a wing (6.6 m) clear of the truck nose (3.8 m)', () => {
+  expect(landingOnConvoy({ x: 0, z: 0 }, 0, 10.4, 0, 0)).toBe(true);
+});

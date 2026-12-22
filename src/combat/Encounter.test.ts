@@ -297,3 +297,11 @@ test('ward raiders are tougher than drones, also after a reset', () => {
   e.reset();
   expect(e.drones.map((d) => d.hp)).toEqual([10, 10]);
 });
+
+test('enemy bolts stop at pillars', () => {
+  const opts = { ward: ward(), blocked: (x: number, z: number) => Math.hypot(x, z) > 6 && Math.hypot(x, z) < 9 };
+  const e = new Encounter(3, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), opts);
+  const ev = run(e, { pos: new Vector3(2000, 50, 0), vel: new Vector3(), yaw: 0 }, false, 20);
+  expect(ev.some((v) => v.type === 'shot' && v.enemy)).toBe(true);
+  expect(ev.some((v) => v.type === 'wardHit')).toBe(false);
+});

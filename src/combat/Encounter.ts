@@ -43,6 +43,8 @@ export interface EncounterOpts {
   ceiling?: number;
   /** 막힌 기둥 밀어내기(world.pushOut). */
   push?: (x: number, z: number, y: number) => { x: number; z: number };
+  /** 적의 탄이 막히는 곳인지(world.pillarAt). */
+  blocked?: (x: number, z: number, y: number) => boolean;
   /** 지킬 대상의 중심. 있으면 한 대(playerHunter)만 우주선을, 나머지는 이 대상을 맴돌며 쏜다. 체력은 부르는 쪽이 가진다. */
   ward?: { pos: Vector3 };
 }
@@ -204,7 +206,7 @@ export class Encounter {
         } else if (ward && segmentHitsSphere(prev, b.pos, ward.pos, C.WARD_HIT_R)) {
           b.active = false;
           ev.push({ type: 'wardHit', at: b.pos.clone() });
-        }
+        } else if (this.opts.blocked?.(b.pos.x, b.pos.z, b.pos.y)) b.active = false;
         continue;
       }
       for (const d of this.drones) {

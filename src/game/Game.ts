@@ -788,7 +788,7 @@ export class Game {
     if (!def || this.escort?.run.def !== def) this.endEscort();
     if (def) {
       this.escort ??= {
-        run: new EscortRun(def, (x, z) => world.terrain.ground(x, z), Math.random, (x, z, y) => world.pushOut(x, z, y, 4)),
+        run: new EscortRun(def, (x, z) => world.terrain.ground(x, z), Math.random, (x, z, y) => world.pushOut(x, z, y, 4), (x, z, y) => world.pillarAt(x, z, y)),
         defeat: 0,
       };
       this.stepEscort(this.escort, dt, now);
@@ -823,17 +823,17 @@ export class Game {
       switch (ev.type) {
         case 'raidStart':
           this.combatHud.show(true);
-          this.dialogue.radio(run.def.raids[ev.raid].startLine);
+          this.dialogue.radio(run.def.raids[ev.raid].startLine, true);
           break;
         case 'raidClear': {
           this.combatView.hideCraft();
           this.combatHud.show(false);
           const line = run.def.raids[ev.raid].clearLine;
-          if (line) this.dialogue.radio(line);
+          if (line) this.dialogue.radio(line, true);
           break;
         }
         case 'low':
-          this.dialogue.radio(run.def.lowLine);
+          this.dialogue.radio(run.def.lowLine, true);
           break;
         case 'kill':
           this.combatView.burst(ev.at, true);

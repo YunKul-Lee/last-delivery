@@ -1,11 +1,8 @@
 import type { Line } from '../story/types';
+import { interrupt, type Entry } from './radioQueue';
 
 /** 한 줄이 화면에 머무는 시간(초). */
 export const lineSeconds = (text: string) => 1.4 + text.length * 0.055;
-
-interface Entry {
-  line: Line;
-}
 
 /**
  * 무전 대사창. 게임을 멈추지 않는다. 줄은 시간에 맞춰 자동으로 넘어가고,
@@ -52,9 +49,9 @@ export class Dialogue {
     this.show();
   }
 
-  /** 한 줄을 지금 줄 앞에 끼워 넣는다. 끝나면 하던 줄을 다시 보여 준다. */
-  radio(line: Line) {
-    this.queue.unshift({ line });
+  /** 한 줄을 지금 줄 앞에 끼워 넣는다. 끝나면 하던 줄을 다시 보여 준다. replace면 앞선 무전은 다시 보여 주지 않는다. */
+  radio(line: Line, replace = false) {
+    this.queue = interrupt(this.queue, line, replace);
     this.show();
   }
 
