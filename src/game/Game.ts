@@ -331,6 +331,7 @@ export class Game {
     this.hud.setMode('foot');
     this.hud.setPrompt(null);
     this.hud.setLocation(def.name, def.subtitle);
+    document.body.classList.toggle('bright', !!def.bright);
     this.props.sync([], null);
     this.insidePoints.clear();
     this.endCombat();

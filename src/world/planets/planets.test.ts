@@ -241,3 +241,78 @@ test('walkers can stroll from the pad deck to every dock across the bridges', as
   }
   world.set(getPlanet('vela3')!, []);
 });
+
+test('desert is registered as a starless noon world', () => {
+  const d = getPlanet('desert')!;
+  expect(d).toBeDefined();
+  expect(d.name).toBe('두인 유적지');
+  expect(d.subtitle).toBe('발굴 캠프 · 쌍둥이 태양');
+  expect(d.sky.starOpacity).toBe(0);
+  expect(d.rockCount).toBe(0);
+  expect(d.arrival).toBeDefined();
+});
+
+test('the ground plate covers the route and the ruins', async () => {
+  const { ALTAR, CONVOY_ROUTE, RUIN_LANDING } = await import('./desertLayout');
+  const g = getPlanet('desert')!.groundPlate!;
+  const spots: [number, number][] = [...CONVOY_ROUTE, [RUIN_LANDING.x, RUIN_LANDING.z], [ALTAR.x, ALTAR.z], [0, 0]];
+  for (const [x, z] of spots) {
+    expect(g.size / 2 - Math.abs(x - g.x), `x ${x}`).toBeGreaterThan(300);
+    expect(g.size / 2 - Math.abs(z - g.z), `z ${z}`).toBeGreaterThan(300);
+  }
+});
+
+test('the convoy route is clear, gentle and long enough', async () => {
+  const { CONVOY_ROUTE } = await import('./desertLayout');
+  const { routeLength, routePoint } = await import('../../game/escort');
+  const { makeTerrain } = await import('../terrain');
+  const d = getPlanet('desert')!;
+  const t = makeTerrain(d.terrain);
+  const len = routeLength(CONVOY_ROUTE);
+  expect(len).toBeGreaterThan(600);
+  expect(len).toBeLessThan(800);
+  for (let s = 0; s <= len; s += 2) {
+    const p = routePoint(CONVOY_ROUTE, s);
+    for (const h of d.hazards!) expect(Math.hypot(p.x - h.x, p.z - h.z), `${h.x},${h.z} at ${s} m`).toBeGreaterThan(h.r + 4);
+    const q = routePoint(CONVOY_ROUTE, Math.min(len, s + 6));
+    expect(Math.abs(t.ground(q.x, q.z) - t.ground(p.x, p.z)) / 6, `slope at ${s} m`).toBeLessThan(0.25);
+  }
+});
+
+test('raid stops have ruins beside them and a clear retry spot behind', async () => {
+  const { CONVOY_ROUTE, RAID_STOPS } = await import('./desertLayout');
+  const { routeLength, routePoint } = await import('../../game/escort');
+  const hazards = getPlanet('desert')!.hazards!;
+  expect(RAID_STOPS).toHaveLength(3);
+  for (const at of RAID_STOPS) {
+    const [x, z] = CONVOY_ROUTE[at];
+    expect(hazards.some((h) => Math.hypot(x - h.x, z - h.z) < 40), `ruin at stop ${at}`).toBe(true);
+    const back = routePoint(CONVOY_ROUTE, routeLength(CONVOY_ROUTE, at) - 60);
+    for (const h of hazards) expect(Math.hypot(back.x - h.x, back.z - h.z)).toBeGreaterThan(h.r + 5);
+  }
+});
+
+test('the convoy parks off the pad', async () => {
+  const { CONVOY_ROUTE } = await import('./desertLayout');
+  const { PAD_LAND_RADIUS } = await import('../../story/runner');
+  const { colliderCircles } = await import('../../story/testColliders');
+  const [x, z] = CONVOY_ROUTE.at(-1)!;
+  expect(Math.hypot(x, z)).toBeGreaterThan(PAD_LAND_RADIUS + 4.2 + 3);
+  for (const c of colliderCircles(getPlanet('desert')!)) expect(Math.hypot(x - c.x, z - c.z), `${c.kind}@${c.x},${c.z}`).toBeGreaterThan(c.r + 4);
+});
+
+test('ruin landing zone is open and the altar is a short walk from Isar', async () => {
+  const { world } = await import('../world');
+  const { ALTAR, ISAR_RUIN, RUIN_LANDING } = await import('./desertLayout');
+  world.set(getPlanet('desert')!, []);
+  for (let dx = -20; dx <= 20; dx += 4) {
+    for (let dz = -20; dz <= 20; dz += 4) {
+      if (Math.hypot(dx, dz) > 20) continue;
+      expect(world.landingBlocked(RUIN_LANDING.x + dx, RUIN_LANDING.z + dz, 0, 0)).toBe(false);
+    }
+  }
+  const walk = Math.hypot(ALTAR.x - ISAR_RUIN.x, ALTAR.z - ISAR_RUIN.z);
+  expect(walk).toBeGreaterThan(40);
+  expect(walk).toBeLessThan(120);
+  world.set(getPlanet('vela3')!, []);
+});

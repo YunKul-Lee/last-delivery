@@ -1,4 +1,5 @@
 import { CHAPTER1 } from './chapter1';
+import { DUIN } from './duin';
 import { HALO } from './halo';
 import { IGNIS } from './ignis';
 import { THALASSA } from './thalassa';
@@ -17,4 +18,4 @@ export function mergeScenarios(...parts: Scenario[]): Scenario {
 }
 
 /** 게임 전체 이야기. 아크 순서 = 목표 줄에 먼저 안내할 순서. */
-export const STORY: Scenario = mergeScenarios(CHAPTER1, IGNIS, VERDANT, HALO, THALASSA);
+export const STORY: Scenario = mergeScenarios(CHAPTER1, IGNIS, VERDANT, HALO, THALASSA, DUIN);

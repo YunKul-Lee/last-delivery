@@ -8,7 +8,7 @@ export interface Line {
   ifFlag?: string;
 }
 
-export type PropKind = 'crate' | 'dropzone' | 'terminal' | 'relay' | 'npc' | 'wreck';
+export type PropKind = 'crate' | 'dropzone' | 'terminal' | 'relay' | 'npc' | 'wreck' | 'key';
 
 export interface PointDef {
   id: string;
@@ -23,7 +23,7 @@ export interface PointDef {
   /** 자기 단계가 아니어도 늘 서 있다(예: 도르). */
   fixture?: boolean;
   /** npc 모습. 없으면 유나. */
-  look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager';
+  look?: 'yuna' | 'miner' | 'scientist' | 'broker' | 'salvager' | 'archaeologist';
   /** 숨은 지점: 이 거리(m) 안에 들기 전엔 빛기둥·거리를 보이지 않는다(나침반엔 흐린 방향). */
   revealAt?: number;
 }

@@ -16,6 +16,7 @@ const LOOKS: Record<Look, Partial<Record<MaterialId, MaterialId>>> = {
   scientist: { armorWhite: 'armorScientist', suitAccent: 'suitScientistAccent' },
   broker: { armorWhite: 'armorBroker', suitAccent: 'suitBrokerAccent' },
   salvager: { armorWhite: 'armorSalvager', suitAccent: 'suitSalvagerAccent' },
+  archaeologist: { armorWhite: 'armorArchaeologist', suitAccent: 'suitArchaeologistAccent' },
 };
 
 /** 목표 위치에 세우는 세로 빛기둥(가산 혼합, 위로 갈수록 옅어짐). */
@@ -101,6 +102,7 @@ export class StoryProps {
     }
     const blink = Math.sin(t * 4) > 0.2;
     for (const obj of this.live.values()) if (obj.userData.light) (obj.userData.light as THREE.Object3D).visible = blink;
+    for (const obj of this.live.values()) if (obj.userData.spin) (obj.userData.spin as THREE.Object3D).rotation.y = t * 0.8;
   }
 
   dispose() {
@@ -173,6 +175,16 @@ export class StoryProps {
         okRing.visible = false;
         g.userData.okRing = okRing;
         g.add(okRing);
+        break;
+      }
+      case 'key': {
+        // 제단 위에 떠서 도는 열쇠: 금빛 고리 안의 빛나는 결정
+        const key = new THREE.Group();
+        key.position.y = 1.45;
+        key.add(mesh(this.geo('keyRing', () => new THREE.TorusGeometry(0.34, 0.045, 8, 32)), 'crateTrim'));
+        key.add(mesh(this.geo('keyCore', () => new THREE.OctahedronGeometry(0.17, 0).scale(1, 1.5, 1)), 'neonCyan', { shadow: false }));
+        g.userData.spin = key;
+        g.add(key);
         break;
       }
       case 'relay': {

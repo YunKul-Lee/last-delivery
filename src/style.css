@@ -280,3 +280,12 @@ body.map-open #lock, body.map-open #offscreen, body.screen-open #defeat { displa
 #gauge.ok .bar b { background: #5ff3ff; box-shadow: 0 0 6px #5ff3ff; }
 #gauge small { display: block; margin-top: 3px; font-size: 11px; color: var(--hud-dim); }
 @media (max-width: 600px) { #gauge { width: 150px; } }
+
+/* ── 밝은 행성(두인): 모래·하늘 위에서도 읽히게 ───── */
+body.bright #hud { --hud: #d2f4ff; --hud-dim: rgba(226, 246, 255, 0.88); }
+body.bright #location, body.bright #compass, body.bright #help, body.bright #toast, body.bright #lock {
+  text-shadow: 0 0 3px rgba(8, 16, 24, 0.95), 0 0 8px rgba(8, 16, 24, 0.8);
+}
+body.bright #toast { color: #ffd08a; }
+body.bright #help kbd { background: rgba(8, 16, 24, 0.55); }
+body.bright #compass-strip .tick { box-shadow: 0 0 3px rgba(8, 16, 24, 0.9); }

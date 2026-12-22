@@ -50,6 +50,8 @@ export interface PlanetDef {
   name: string;
   /** HUD 부제 */
   subtitle: string;
+  /** 배경이 밝은 행성: HUD 글자를 진한 그림자와 밝은 색으로 그린다. */
+  bright?: boolean;
   /** 재생은 오디오 시스템이 생기면 */
   bgm?: string;
   sky: { top: number; horizon: number; sunColor: number; sunDir: [number, number, number]; starOpacity: number };
@@ -62,6 +64,8 @@ export interface PlanetDef {
   terrain: TerrainParams;
   /** 'none'이면 지형 판을 짓지 않는다(extras가 바닥을 그림). 기본 'terrain'. */
   ground?: 'terrain' | 'none';
+  /** 지형 판의 중심·한 변(m)·칸 수. 기본은 원점 중심 900m, 220칸. */
+  groundPlate?: { x: number; z: number; size: number; segments: number };
   groundMaterial: MaterialId;
   rockMaterial: MaterialId;
   rockCount: number;

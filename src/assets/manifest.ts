@@ -126,6 +126,17 @@ export const MATERIALS = {
   armorSalvager: { color: 0xd8b030, roughness: 0.55, metalness: 0.1, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
   suitSalvagerAccent: { color: 0x2a3a48, roughness: 0.6, metalness: 0.2 },
 
+  // ── desert (두인 유적지) ─────────────────
+  groundDune: { color: 0xdcb882, roughness: 0.96, metalness: 0 },
+  stoneRuin: { color: 0xc8b08a, roughness: 0.9, metalness: 0, procedural: { kind: 'panels', repeat: [1, 2], normalScale: 0.5 } },
+  tentCanvas: { color: 0xd9cdb2, roughness: 0.95, metalness: 0, procedural: { kind: 'fabric', repeat: [4, 4], normalScale: 0.5 } },
+  armorArchaeologist: { color: 0xc8a87a, roughness: 0.6, metalness: 0.05, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitArchaeologistAccent: { color: 0x2f7f8c, roughness: 0.55, metalness: 0.15 },
+  raiderHull: { color: 0x7a4326, roughness: 0.75, metalness: 0.5, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.8 } },
+  raiderGlow: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff5a18, emissiveIntensity: 4 },
+  convoyBody: { color: 0x58665a, roughness: 0.65, metalness: 0.45, procedural: { kind: 'panelsFine', repeat: [2, 1], normalScale: 0.6 } },
+  convoyTrim: { color: 0xe0a83c, roughness: 0.5, metalness: 0.3 },
+
   // ── combat ───────────────────────────────
   droneHull: { color: 0x2a2d33, roughness: 0.45, metalness: 0.8, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   droneEye: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 4 },

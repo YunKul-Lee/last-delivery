@@ -209,8 +209,9 @@ export class PlanetScene {
 
   // ───────────────────────────────────────── ground
   private buildTerrain(terrain: Terrain) {
-    const geo = new THREE.PlaneGeometry(900, 900, 220, 220);
-    geo.rotateX(-Math.PI / 2);
+    const g = this.def.groundPlate ?? { x: 0, z: 0, size: 900, segments: 220 };
+    const geo = new THREE.PlaneGeometry(g.size, g.size, g.segments, g.segments);
+    geo.rotateX(-Math.PI / 2).translate(g.x, 0, g.z);
     const p = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) p.setY(i, terrain.height(p.getX(i), p.getZ(i)));
     geo.computeVertexNormals();

@@ -112,7 +112,7 @@ test.each(['deliver', 'expose', 'deal'])('play-through choosing %s leaves one le
   expect(flags).toEqual(expect.arrayContaining(['done:ocean', 'done:arc:thalassa']));
   expect(said).toContain('올라왔어요! 도시로 돌아가요.');
   expect(r.arc).toBeNull();
-  expect(r.nextArc()).toBeNull();
+  expect(r.nextArc()?.id).toBe('duin');
 });
 
 test('haro line differs per choice', () => {
