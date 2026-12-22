@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloneMaterial, getMaterial, mesh } from '../../assets/materials';
-import { lampCenter, type Lamp } from '../../game/stealth';
+import { lampCenter } from '../../game/stealth';
 import type { Island } from '../islands';
 import { BASE, CELL, COVER_HEIGHT, COVERS, HIDEOUT, HIDEOUT_PILLARS, HIDEOUT_ROOF, ISLANDS, LAMPS, PATH, REAR, ROCKS, SHACK } from '../planets/beltLayout';
 import type { ExtrasContext, ExtrasHandle } from '../planets/types';
@@ -9,7 +9,6 @@ import { noise3 } from './ruinKit';
 
 const TILE = 7;
 const DRIFTERS = 220;
-const MAX_COVERS = 4;
 
 type V3 = [number, number, number];
 
@@ -83,32 +82,43 @@ function boulder(seed: number, detail = 2, rough = 0.24): THREE.BufferGeometry {
   return rockFinish(g);
 }
 
+/** 탐조등 전부를 한 번에 그리는 인스턴스 지오메트리. aCenter만 매 프레임 바뀐다. */
+function lampGeometry(base: THREE.BufferGeometry, center: THREE.InstancedBufferAttribute) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = base.index;
+  g.setAttribute('position', base.attributes.position);
+  g.instanceCount = LAMPS.length;
+  const isles = LAMPS.map((l) => PATH.find((i) => i.id === l.island)!);
+  const attr = (rows: number[][]) => new THREE.InstancedBufferAttribute(new Float32Array(rows.flat()), rows[0].length);
+  g.setAttribute('aCenter', center);
+  g.setAttribute('aR', attr(LAMPS.map((l) => [l.r])));
+  g.setAttribute('aSource', attr(LAMPS.map((l) => [...l.source])));
+  // 섬 중심 x·z, 반경, 윗면 높이
+  g.setAttribute('aIsland', attr(isles.map((i) => [i.x, i.z, i.r, i.y])));
+  return g;
+}
+
+const LAMP_ATTRS = /* glsl */ `
+  attribute vec2 aCenter; attribute float aR; attribute vec3 aSource; attribute vec4 aIsland;`;
+
 /** 바닥 빛 원. 그림자는 stealth.ts의 shaded와 같은 식(바닥 점 기준)으로 비운다. */
-function poolMaterial(l: Lamp, island: Island) {
-  const covers = COVERS.filter((c) => Math.hypot(c.x - island.x, c.z - island.z) < island.r).slice(0, MAX_COVERS);
-  const packed = Array.from({ length: MAX_COVERS }, (_, i) => (covers[i] ? new THREE.Vector4(covers[i].x, covers[i].z, covers[i].r, covers[i].top) : new THREE.Vector4(0, 0, 0, -999)));
+function poolMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: {
-      uCenter: { value: new THREE.Vector2() },
-      uR: { value: l.r },
-      uSource: { value: new THREE.Vector3(...l.source) },
-      uIsland: { value: new THREE.Vector3(island.x, island.z, island.r) },
-      uCovers: { value: packed },
-    },
+    uniforms: { uCovers: { value: COVERS.map((c) => new THREE.Vector4(c.x, c.z, c.r, c.top)) } },
     vertexShader: /* glsl */ `
-      varying vec3 vW;
+      ${LAMP_ATTRS}
+      varying vec3 vW; varying vec2 vC; varying float vR; varying vec3 vSource; varying vec3 vIsland;
       void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        vC = aCenter; vR = aR; vSource = aSource; vIsland = aIsland.xyz;
+        vW = vec3(aCenter.x + position.x * aR, aIsland.w + 0.05, aCenter.y + position.z * aR);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec2 uCenter; uniform float uR; uniform vec3 uSource; uniform vec3 uIsland;
-      uniform vec4 uCovers[${MAX_COVERS}];
-      varying vec3 vW;
+      uniform vec4 uCovers[${COVERS.length}];
+      varying vec3 vW; varying vec2 vC; varying float vR; varying vec3 vSource; varying vec3 vIsland;
       float shaded(vec4 c) {
-        vec2 d = vW.xz - uSource.xz;
-        vec2 o = uSource.xz - c.xy;
+        vec2 d = vW.xz - vSource.xz;
+        vec2 o = vSource.xz - c.xy;
         float a = max(dot(d, d), 1e-6);
         float b = dot(o, d);
         float disc = b * b - a * (dot(o, o) - c.z * c.z);
@@ -117,12 +127,12 @@ function poolMaterial(l: Lamp, island: Island) {
         float enter = max(0.0, (-b - q) / a);
         float leave = min(1.0, (-b + q) / a);
         if (enter >= leave) return 0.0;
-        return mix(uSource.y, vW.y, leave) < c.w ? 1.0 : 0.0;
+        return mix(vSource.y, vW.y, leave) < c.w ? 1.0 : 0.0;
       }
       void main() {
-        float r = distance(vW.xz, uCenter) / uR;
-        if (r > 1.0 || distance(vW.xz, uIsland.xy) > uIsland.z) discard;
-        for (int i = 0; i < ${MAX_COVERS}; i++) if (shaded(uCovers[i]) > 0.5) discard;
+        float r = distance(vW.xz, vC) / vR;
+        if (r > 1.0 || distance(vW.xz, vIsland.xy) > vIsland.z) discard;
+        for (int i = 0; i < ${COVERS.length}; i++) if (shaded(uCovers[i]) > 0.5) discard;
         float rim = smoothstep(0.86, 0.96, r);
         gl_FragColor = vec4(vec3(1.0, 0.9, 0.62) * (0.42 + 0.75 * rim), 1.0);
       }`,
@@ -133,17 +143,16 @@ function poolMaterial(l: Lamp, island: Island) {
 }
 
 /** 광원에서 빛 원까지의 비스듬한 빛기둥. 꼭짓점은 셰이더가 놓는다. */
-function beamMaterial(l: Lamp, y: number) {
+function beamMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { uCenter: { value: new THREE.Vector2() }, uR: { value: l.r }, uY: { value: y }, uSource: { value: new THREE.Vector3(...l.source) } },
     vertexShader: /* glsl */ `
-      uniform vec2 uCenter; uniform float uR; uniform float uY; uniform vec3 uSource;
+      ${LAMP_ATTRS}
       varying float vK;
       void main() {
         // position.xz: 단위 원, position.y: 0 = 광원, 1 = 바닥
         vK = position.y;
-        vec3 foot = vec3(uCenter.x + position.x * uR, uY, uCenter.y + position.z * uR);
-        gl_Position = projectionMatrix * viewMatrix * vec4(mix(uSource, foot, vK), 1.0);
+        vec3 foot = vec3(aCenter.x + position.x * aR, aIsland.w, aCenter.y + position.z * aR);
+        gl_Position = projectionMatrix * viewMatrix * vec4(mix(aSource, foot, vK), 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying float vK;
@@ -156,11 +165,6 @@ function beamMaterial(l: Lamp, y: number) {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
   });
-}
-
-/** 단위 원뿔대 껍질: y 0(광원)과 1(바닥)에 같은 단위 원. */
-function beamGeometry() {
-  return new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0);
 }
 
 /** 파편대 K-9: 섬, 비행 바위, 은신처, 해적 기지, 탐조등 빛, 지름길 다리, 경보등. */
@@ -178,9 +182,6 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
     parts.forEach((p) => p.dispose());
     return g;
   };
-
-  // ── 섬
-  solid(merged([HIDEOUT, ...PATH].map(islandGeometry)), rock);
 
   // ── 바위 묶음: 비행 바위(충돌 원기둥 r·height), 가림 바위, 먼 배경
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -213,7 +214,7 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
     group.add(im);
   }
 
-  // ── 은신처: 바위 지붕과 기둥, 천장 조명
+  // ── 섬과 은신처의 바위 지붕·기둥(한 덩어리로 그린다), 천장 조명
   const roofGeo = new THREE.BoxGeometry(HIDEOUT_ROOF.w + 6, 9, HIDEOUT_ROOF.d + 6, 14, 2, 14);
   const rp = roofGeo.attributes.position;
   for (let i = 0; i < rp.count; i++) {
@@ -231,7 +232,7 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
     }
     return rockFinish(g.translate(k.x, k.height / 2, k.z));
   });
-  solid(merged([rockFinish(roofGeo), ...pillars]), rock);
+  solid(merged([...[HIDEOUT, ...PATH].map(islandGeometry), rockFinish(roofGeo), ...pillars]), rock);
   const box = (w: number, h: number, d: number, at: V3, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(...at);
   const lampsHome = new THREE.Mesh(merged([-20, 0, 20].map((x) => box(1, 0.25, 44, [x, HIDEOUT_ROOF.height - 0.1, 0]))), getMaterial('lampGlow'));
   group.add(lampsHome);
@@ -284,18 +285,18 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
   group.add(bridge);
 
   // ── 탐조등 빛
-  const poolGeo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
-  const beamGeo = beamGeometry();
-  const lights = LAMPS.map((l) => {
-    const island = PATH.find((i) => i.id === l.island)!;
-    const pool = new THREE.Mesh(poolGeo, poolMaterial(l, island));
-    pool.scale.setScalar(l.r);
-    pool.position.y = island.y + 0.05;
-    const beam = new THREE.Mesh(beamGeo, beamMaterial(l, island.y));
-    beam.frustumCulled = false; // 셰이더가 꼭짓점을 옮겨 경계 구가 맞지 않는다
-    group.add(pool, beam);
-    return { l, pool, beam };
-  });
+  const center = new THREE.InstancedBufferAttribute(new Float32Array(LAMPS.length * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  const lights = new THREE.Group();
+  for (const [geo, mat] of [
+    [new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), poolMaterial()],
+    // 단위 원뿔대 껍질: y 0(광원)과 1(바닥)에 같은 단위 원
+    [new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), beamMaterial()],
+  ] as const) {
+    const light = new THREE.Mesh(lampGeometry(geo, center), mat);
+    light.frustumCulled = false; // 셰이더가 꼭짓점을 옮겨 경계 구가 맞지 않는다
+    lights.add(light);
+  }
+  group.add(lights);
 
   let alarm = false;
   return {
@@ -303,14 +304,12 @@ export function beltExtras({ group }: ExtrasContext): ExtrasHandle {
       alarm = st.alarm;
       bridge.visible = st.gateOpen;
       headMat.emissiveIntensity = st.lampsOn ? 4 : 0.1;
-      for (const { l, pool, beam } of lights) {
-        pool.visible = beam.visible = st.lampsOn;
+      lights.visible = st.lampsOn;
+      LAMPS.forEach((l, i) => {
         const c = lampCenter(l, st.time);
-        pool.position.x = c.x;
-        pool.position.z = c.z;
-        (pool.material.uniforms.uCenter.value as THREE.Vector2).set(c.x, c.z);
-        (beam.material.uniforms.uCenter.value as THREE.Vector2).set(c.x, c.z);
-      }
+        center.setXY(i, c.x, c.z);
+      });
+      center.needsUpdate = true;
     },
     update(t) {
       alarmMat.emissiveIntensity = alarm ? (Math.sin(t * 7) > 0 ? 7 : 0.6) : 0.8;
