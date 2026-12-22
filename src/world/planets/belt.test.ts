@@ -124,7 +124,7 @@ test('each lit hop has a window', () => {
   }
 });
 
-test('the cell is lit only some of the time', () => {
+test('the cell has a dark window long enough to free Rhea', () => {
   let dark = 0, best = 0;
   for (let t = 0; t < LONGEST * 3; t += 0.1) {
     dark = lit('base', CELL.x, CELL.z, t) ? 0 : dark + 0.1;

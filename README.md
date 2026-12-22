@@ -16,8 +16,9 @@
 | 할로 정거장 | 고리 행성 아래 금속 선체, 네온 | 밀수와 현상금 — 현상금 사냥꾼을 피해 도킹 베이로, 갑판의 정보상 |
 | 탈라사 | 폭풍 치는 바다, 기둥 위 수상 도시 | 침몰선 인양 — 돌풍 속에서 낮게 떠 버텨 컨테이너를 끌어올리고 도시로 |
 | 두인 유적지 | 한낮의 모래언덕, 고대 유적, 쌍둥이 태양 | 발굴단 vs 도굴꾼 — 고대 항법 열쇠를 실은 운반차를 습격에서 지키며 착륙장까지 |
+| 파편대 K-9 | 떠다니는 바위 섬, 저중력 | 해적 기지 잠입 — 탐조등을 피해 섬을 건너 레아를 구하고 은신처로 탈출 |
 
-- 사건은 순서대로 열린다(1장 → 이그니스 → 베르단트 → 할로 정거장 → 탈라사 → 두인 유적지). 끝나지 않은 다음 사건은 목표 줄과 지도에 `새 사건`으로 표시된다.
+- 사건은 순서대로 열린다(1장 → 이그니스 → 베르단트 → 할로 정거장 → 탈라사 → 두인 유적지 → 파편대 K-9). 끝나지 않은 다음 사건은 목표 줄과 지도에 `새 사건`으로 표시된다.
 - 행성마다 단서를 하나 얻고, 고비마다 고른 선택이 결말 쪽 표식으로 남는다.
 - 진행은 브라우저(localStorage)에 자동 저장되고, 시작 화면에서 이어할 수 있다.
 
@@ -30,7 +31,7 @@ npm run build    # 타입 검사 + dist/ (정적 호스팅용, base: './')
 ```
 
 개발용 주소 옵션:
-- `?planet=<id>` — 그 행성에서 시작 (`vela3`, `ice`, `volcano`, `jungle`, `station`, `ocean`, `desert`)
+- `?planet=<id>` — 그 행성에서 시작 (`vela3`, `ice`, `volcano`, `jungle`, `station`, `ocean`, `desert`, `belt`)
 - `?touch=1` — 모바일 UI 강제
 
 ## 조작
@@ -53,20 +54,21 @@ npm run build    # 타입 검사 + dist/ (정적 호스팅용, base: './')
 src/
   game/
     Game.ts              모드 전환(도보·비행·지도·워프), 프레임 루프, 이야기 연결
-    chase.ts · salvage.ts · escort.ts   추격 시작·인양·구간 호위 규칙(순수 로직, 테스트 대상)
+    chase.ts · salvage.ts · escort.ts · stealth.ts · follow.ts   추격 시작·인양·구간 호위·잠입·동행 규칙(순수 로직, 테스트 대상)
   core/                  렌더러(블룸 후처리), 3인칭 카메라
-  entities/              우주복 캐릭터, 우주선(이륙·비행·착륙 상태), 호위하는 운반차
+  entities/              우주복 캐릭터와 걷기 물리(walker.ts), 우주선(이륙·비행·착륙 상태), 호위하는 운반차
   input/Input.ts         키보드·마우스·터치 조이스틱·버튼
   world/
-    planets/             행성 데이터(PlanetDef) — 새 행성 = 파일 하나
-    extras/              행성 고유 요소(오로라, 용암, 정글, 정거장, 바다·수상 도시, 사막 유적)
+    planets/             행성 데이터(PlanetDef) — 새 행성 = 파일 하나(배치가 크면 beltLayout.ts처럼 좌표만 따로)
+    extras/              행성 고유 요소(오로라, 용암, 정글, 정거장, 바다·수상 도시, 사막 유적, 소행성 섬·탐조등)
     PlanetScene.ts       PlanetDef로 하늘·지형·바위·착륙장·시설을 짓고 정리
     world.ts             지금 행성의 지형·충돌·위험 지대 창구
+    islands.ts           허공 위 섬의 높이와 가장자리
   map/                   우주 지도, 워프 규칙, 워프 터널 연출
   story/
     types.ts             시나리오 형식(아크·단계·지점·단서·조건)
     runner.ts            시나리오 진행기(순수 로직, 테스트 대상)
-    chapter1.ts · ignis.ts · verdant.ts · halo.ts · thalassa.ts · duin.ts   행성별 이야기 데이터
+    chapter1.ts · ignis.ts · verdant.ts · halo.ts · thalassa.ts · duin.ts · belt.ts   행성별 이야기 데이터
     save.ts              저장(판 3)
     StoryProps.ts        지점 소품·NPC·목표 빛기둥
   combat/                가벼운 비행 전투(드론, 조준, 실드)
