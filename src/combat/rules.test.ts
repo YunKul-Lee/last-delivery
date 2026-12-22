@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
-import { Health, pickTarget, segmentHitsSphere, shooters } from './rules';
+import { Health, pickTarget, playerHunter, segmentHitsSphere, shooters } from './rules';
 
 const O = new Vector3(0, 0, 0);
 const c = (id: number, x: number, y: number, z: number) => ({ id, pos: new Vector3(x, y, z) });
@@ -59,4 +59,12 @@ test('shooters: at most the two nearest alive drones', () => {
     { id: 4, pos: new Vector3(0, 0, 40), alive: true },
   ];
   expect([...shooters(d, O)].sort()).toEqual([2, 3]);
+});
+
+test('playerHunter is the lowest living id while two or more live', () => {
+  const d = (id: number, alive = true) => ({ id, alive });
+  expect(playerHunter([d(1), d(2), d(3)])).toBe(1);
+  expect(playerHunter([d(1, false), d(2), d(3)])).toBe(2);
+  expect(playerHunter([d(1, false), d(2, false), d(3)])).toBeNull();
+  expect(playerHunter([])).toBeNull();
 });

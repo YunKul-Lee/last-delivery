@@ -42,3 +42,13 @@ export const BOLT_DAMAGE = 12;
 export const SHIP_HIT_R = 3.0;
 export const REGEN_DELAY = 3;
 export const REGEN_RATE = 25;
+
+/** 지킬 대상(운반차)을 노리는 적: 기체 수와 상관없이 전체에서 이 간격(초)마다 한 발. 25발(약 40초)이면 체력 100이 다 깎인다. */
+export const WARD_FIRE_GAP = 1.6;
+export const WARD_BOLT_DAMAGE = 4;
+export const WARD_HIT_R = 4;
+/** 이보다 멀면 쏘지 않는다(탄이 닿기 전에 사라짐) */
+export const WARD_FIRE_RANGE = 200;
+/** 대상 위로 맴도는 높이(m) */
+export const WARD_LIFT_MIN = 15;
+export const WARD_LIFT_MAX = 35;

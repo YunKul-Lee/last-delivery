@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import * as C from './constants';
-import { Health, inCone, leadPoint, pickTarget, segmentHitsSphere, shooters } from './rules';
+import { Health, inCone, leadPoint, pickTarget, playerHunter, segmentHitsSphere, shooters } from './rules';
 
 export interface ShipView {
   pos: Vector3;
@@ -32,6 +32,7 @@ export type CombatEvent =
   | { type: 'kill'; at: Vector3 }
   | { type: 'hit'; at: Vector3 }
   | { type: 'playerHit' }
+  | { type: 'wardHit'; at: Vector3 }
   | { type: 'defeat' }
   | { type: 'shot'; enemy: boolean };
 
@@ -42,6 +43,8 @@ export interface EncounterOpts {
   ceiling?: number;
   /** 막힌 기둥 밀어내기(world.pushOut). */
   push?: (x: number, z: number, y: number) => { x: number; z: number };
+  /** 지킬 대상의 중심. 있으면 한 대(playerHunter)만 우주선을, 나머지는 이 대상을 맴돌며 쏜다. 체력은 부르는 쪽이 가진다. */
+  ward?: { pos: Vector3 };
 }
 
 const prev = new Vector3();
@@ -63,6 +66,7 @@ export class Encounter {
   private enemyShots: number[] = [];
   private time = 0;
   private lost = false;
+  private wardCd = C.WARD_FIRE_GAP;
 
   constructor(
     private count: number,
@@ -96,6 +100,7 @@ export class Encounter {
     this.fireCd = 0;
     this.enemyShots = [];
     this.lost = false;
+    this.wardCd = C.WARD_FIRE_GAP;
     this.spawn();
   }
 
@@ -111,7 +116,9 @@ export class Encounter {
     if (holdOff) for (const b of this.bolts) if (b.enemy) b.active = false;
     const speed = chase ? C.HUNTER_SPEED : C.DRONE_SPEED;
     // 드론: 우주선 주위를 맴돌며 따라온다 / 사냥꾼: 뒤 HUNTER_TRAIL에서 쫓아온다
-    const turn = new Set(shooters(this.drones, ship.pos));
+    const ward = this.opts.ward;
+    const hunter = ward ? playerHunter(this.drones) : null;
+    const turn = ward ? new Set(hunter === null ? [] : [hunter]) : shooters(this.drones, ship.pos);
     for (const d of this.drones) {
       if (!d.alive) continue;
       if (holdOff) {
@@ -126,7 +133,9 @@ export class Encounter {
         want.set(ship.pos.x - fx * C.HUNTER_TRAIL + fz * side, ship.pos.y + d.lift, ship.pos.z - fz * C.HUNTER_TRAIL - fx * side).sub(d.pos);
       } else {
         d.phase += dt * (0.35 + (d.id % 2) * 0.15) * (d.id % 2 ? 1 : -1);
-        want.set(Math.cos(d.phase) * d.orbit, d.lift, Math.sin(d.phase) * d.orbit).add(ship.pos).sub(d.pos);
+        const onWard = ward && d.id !== hunter;
+        const lift = onWard ? C.WARD_LIFT_MIN + ((d.id * 7) % (C.WARD_LIFT_MAX - C.WARD_LIFT_MIN)) : d.lift;
+        want.set(Math.cos(d.phase) * d.orbit, lift, Math.sin(d.phase) * d.orbit).add(onWard ? ward.pos : ship.pos).sub(d.pos);
       }
       // 목표점까지 거리에 비례(가까우면 느리게) — 멀면 최고 속도
       want.multiplyScalar(chase || holdOff ? 1.5 : 1);
@@ -149,6 +158,8 @@ export class Encounter {
         ev.push({ type: 'shot', enemy: true });
       }
     }
+
+    if (ward && this.fireAtWard(dt, ward.pos, hunter)) ev.push({ type: 'shot', enemy: true });
 
     // 조준 고정
     const alive = this.drones.filter((d) => d.alive);
@@ -190,6 +201,9 @@ export class Encounter {
             ev.push({ type: 'defeat' });
             return ev;
           }
+        } else if (ward && segmentHitsSphere(prev, b.pos, ward.pos, C.WARD_HIT_R)) {
+          b.active = false;
+          ev.push({ type: 'wardHit', at: b.pos.clone() });
         }
         continue;
       }
@@ -207,6 +221,20 @@ export class Encounter {
       }
     }
     return ev;
+  }
+
+  /** 대상을 노리는 기체들이 번갈아(쏜 지 가장 오래된 것부터) WARD_FIRE_GAP마다 한 발. */
+  private fireAtWard(dt: number, target: Vector3, hunter: number | null): boolean {
+    this.wardCd -= dt;
+    if (this.wardCd > 0) return false;
+    const ready = this.drones
+      .filter((d) => d.alive && d.id !== hunter && d.pos.distanceTo(target) < C.WARD_FIRE_RANGE)
+      .sort((a, b) => a.cooldown - b.cooldown)[0];
+    if (!ready) return false;
+    this.wardCd = C.WARD_FIRE_GAP;
+    ready.cooldown = C.WARD_FIRE_GAP;
+    this.fire(ready.pos, want.subVectors(target, ready.pos).normalize().multiplyScalar(C.ENEMY_BOLT_SPEED), true);
+    return true;
   }
 
   private canEnemyFire() {

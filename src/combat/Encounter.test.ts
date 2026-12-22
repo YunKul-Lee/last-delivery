@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { Encounter, type CombatEvent, type ShipView } from './Encounter';
+import { WARD_BOLT_DAMAGE } from './constants';
 
 const ground = () => 0;
 const rngOf = (seed = 1) => () => {
@@ -240,4 +241,51 @@ test('holdOff clears enemy bolts already in flight', () => {
   b.pos.set(0, 20, -20);
   e.update(1 / 60, s, false, true);
   expect(e.bolts.some((x) => x.enemy && x.active)).toBe(false);
+});
+
+// ── 지킬 대상(ward)
+const ward = () => ({ pos: new Vector3(0, 2, 0) });
+const at = (x: number, y: number, z: number): ShipView => ({ pos: new Vector3(x, y, z), vel: new Vector3(), yaw: 0 });
+
+test.each([2, 3, 4])('%i raiders left alone deal 100 damage to the ward in 30–50 s', (n) => {
+  const e = new Encounter(n, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), { ward: ward() });
+  let hits = 0;
+  let t = 0;
+  while (hits * WARD_BOLT_DAMAGE < 100 && t < 120) {
+    hits += e.update(1 / 60, at(2000, 50, 0), false).filter((v) => v.type === 'wardHit').length;
+    t += 1 / 60;
+  }
+  expect(t).toBeGreaterThan(30);
+  expect(t).toBeLessThan(50);
+});
+
+test('one raider hunts the ship, the others stay around the ward', () => {
+  const e = new Encounter(3, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), { ward: ward() });
+  const s = at(400, 50, 0);
+  run(e, s, false, 20);
+  const near = (p: Vector3) => e.drones.filter((d) => d.pos.distanceTo(p) < 110).map((d) => d.id);
+  expect(near(s.pos)).toEqual([1]);
+  expect(near(new Vector3(0, 2, 0))).toEqual([2, 3]);
+});
+
+test('the last raider goes for the ward', () => {
+  const e = new Encounter(2, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), { ward: ward() });
+  e.drones[0].alive = false;
+  const ev = run(e, at(400, 50, 0), false, 20);
+  expect(e.drones[1].pos.distanceTo(new Vector3(0, 2, 0))).toBeLessThan(110);
+  expect(ev.some((v) => v.type === 'playerHit')).toBe(false);
+  expect(ev.some((v) => v.type === 'wardHit')).toBe(true);
+});
+
+test('player bolts pass through the ward', () => {
+  const e = new Encounter(2, { pos: new Vector3(0, 25, 0), yaw: 0 }, ground, rngOf(), { ward: ward() });
+  e.drones.forEach((d) => d.pos.set(3000, 50, 3000));
+  const ev = run(e, at(0, 2, -30), true, 2);
+  expect(ev.some((v) => v.type === 'shot' && !v.enemy)).toBe(true);
+  expect(ev.some((v) => v.type === 'wardHit')).toBe(false);
+});
+
+test('encounters without a ward never emit wardHit', () => {
+  const e = new Encounter(4, { pos: new Vector3(0, 50, 0), yaw: 0 }, ground, rngOf());
+  expect(run(e, ship(), false, 60).some((v) => (v.type as string) === 'wardHit')).toBe(false);
 });

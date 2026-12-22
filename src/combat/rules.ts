@@ -93,3 +93,9 @@ export function shooters(drones: { id: number; pos: Vector3; alive: boolean }[],
       .map((d) => d.id),
   );
 }
+
+/** 지킬 대상이 있는 교전에서 플레이어를 맡는 한 대. 마지막 한 대는 대상을 노리므로 null. */
+export function playerHunter(drones: { id: number; alive: boolean }[]): number | null {
+  const alive = drones.filter((d) => d.alive).map((d) => d.id);
+  return alive.length >= 2 ? Math.min(...alive) : null;
+}
