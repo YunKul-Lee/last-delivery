@@ -25,7 +25,7 @@ function close() {
   document.body.classList.remove('screen-open');
 }
 
-/** 제목 화면과 1장 끝 화면. HUD 위 전체 화면 패널. */
+/** 제목 화면, 1장 끝 화면, 엔딩 화면. HUD 위 전체 화면 패널. */
 export const Screens = {
   title(hasSave: boolean): Promise<'continue' | 'new'> {
     return new Promise((resolve) => {
@@ -89,6 +89,41 @@ export const Screens = {
       const restart = button('처음부터');
       restart.onclick = () => (close(), resolve('restart'));
       actions.append(roam, restart);
+    });
+  },
+
+  /** recap의 planet은 화면에 보일 행성 이름이다. 비면 되짚기를 통째로 뺀다. */
+  ending(e: { title: string; lines: string[] }, recap: { planet: string; text: string }[]): Promise<'redo' | 'roam'> {
+    return new Promise((resolve) => {
+      const el = open(
+        'ending',
+        `<div class="scr-panel"><div class="scr-kicker">마지막 배송</div><h1></h1><div class="scr-story"></div>` +
+          `<ul class="scr-clues scr-recap"></ul><div class="scr-actions"></div>` +
+          `<div class="scr-credit">마지막 배송 v${__APP_VERSION__}</div></div>`,
+      );
+      el.querySelector('h1')!.textContent = e.title;
+      const story = el.querySelector('.scr-story')!;
+      for (const text of e.lines) {
+        const p = document.createElement('p');
+        p.textContent = text;
+        story.append(p);
+      }
+      const list = el.querySelector<HTMLElement>('.scr-recap')!;
+      for (const r of recap) {
+        const li = document.createElement('li');
+        li.innerHTML = '<b></b><span></span>';
+        li.querySelector('b')!.textContent = r.planet;
+        li.querySelector('span')!.textContent = r.text;
+        list.append(li);
+      }
+      if (!recap.length) list.remove();
+      const actions = el.querySelector('.scr-actions')!;
+      const redo = button('마지막 선택부터 다시', true);
+      redo.onclick = () => (close(), resolve('redo'));
+      const roam = button('계속 둘러보기');
+      roam.onclick = () => (close(), resolve('roam'));
+      actions.append(redo, roam);
+      el.scrollTop = 0;
     });
   },
 };

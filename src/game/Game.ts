@@ -19,7 +19,7 @@ import { StarMap } from '../map/StarMap';
 import { WarpTunnel } from '../map/WarpTunnel';
 import { CHAPTER1_V1_STEP_IDS } from '../story/chapter1';
 import { revealState, shownPoints } from '../story/points';
-import { fleetShown } from '../story/ending';
+import { ENDINGS, endingOf, fleetShown, recap, redoChoice } from '../story/ending';
 import { STORY } from '../story/story';
 import { PAD_LAND_RADIUS, ScenarioRunner } from '../story/runner';
 import { clearSave, loadSave, writeSave, type KV } from '../story/save';
@@ -48,6 +48,7 @@ const CEILING_TEXT = '정거장 교통 관제 구역 — 고도 제한';
 const CEILING_TOAST_GAP = 3;
 /** 1장을 마친 뒤 목표 줄에 계속 띄우는 안내 */
 const NO_STORY_TEXT = '다음 이야기는 준비 중';
+const STORY_DONE_TEXT = '이야기를 모두 마쳤습니다';
 /** 추격 중 착륙장 밖에 내리려 할 때 안내 */
 const CHASE_LAND_TEXT = '추격 중에는 도킹 베이에만 내릴 수 있습니다';
 const DETECT_LABEL = '발각';
@@ -147,8 +148,8 @@ export class Game {
   private insidePoints = new Set<string>();
   /** 한 번 드러난 숨은 지점(세션 동안 유지). */
   private revealed = new Set<string>();
-  /** 1장이 지도·워프 화면 중에 끝나면 행성 화면으로 돌아온 뒤 끝 화면을 띄운다. */
-  private pendingEnd = false;
+  /** 띄울 끝 화면(1장 끝·엔딩). 지도·워프 화면 중에 끝나면 행성 화면으로 돌아온 뒤 띄운다. */
+  private pendingEnd: 'chapter' | 'ending' | null = null;
   // ── 비행 전투
   readonly combatView = new CombatView();
   readonly combatHud = new CombatHud();
@@ -212,6 +213,8 @@ export class Game {
     this.runner.setPlanet(this.planet.def.id);
     this.input.releaseAll();
     this.screen = 'planet';
+    // 엔딩을 본 저장: 엔딩 화면을 다시 보여 다른 결말을 고를 수 있게 한다
+    if (save && endingOf(save.flags)) this.pendingEnd = 'ending';
     this.apply(this.runner.start(this.planet.def.id));
   }
 
@@ -248,8 +251,9 @@ export class Game {
           writeSave(storage, runner.state);
           break;
         case 'end':
-          if (o.arc === 'ch1') this.pendingEnd = true;
-          else this.hud.toast(`${this.planet.def.name} 사건 완료`, 4);
+          if (o.arc === 'ch1') this.pendingEnd = 'chapter';
+          else if (endingOf(runner.state.flags)) this.pendingEnd = 'ending';
+          else if (o.arc !== 'echo') this.hud.toast(`${this.planet.def.name} 사건 완료`, 4);
           break;
         case 'objective':
           queueMicrotask(() => this.checkAlreadyLanded()); // 목표 줄 자체는 매 프레임 runner에서 읽는다
@@ -264,7 +268,7 @@ export class Game {
 
   private async chapterEnd() {
     const runner = this.runner!;
-    this.pendingEnd = false;
+    this.pendingEnd = null;
     this.screen = 'title';
     this.input.releaseAll();
     const clues = STORY.clues.filter((c) => runner.state.clues.includes(c.id));
@@ -272,6 +276,26 @@ export class Game {
     if (choice === 'restart') {
       clearSave(storage);
       location.reload();
+      return;
+    }
+    this.screen = 'planet';
+  }
+
+  /** 엔딩 화면. 다시 고르면 에코 착륙장에서 마지막 선택 대사부터 시작한다. */
+  private async showEnding() {
+    const runner = this.runner!;
+    this.pendingEnd = null;
+    const { flags } = runner.state;
+    const ending = endingOf(flags);
+    if (!ending) return;
+    this.screen = 'title';
+    this.input.releaseAll();
+    const past = recap(flags).map((r) => ({ planet: MAP_ENTRIES.find((e) => e.id === r.planet)?.name ?? r.planet, text: r.text }));
+    if ((await Screens.ending(ENDINGS[ending], past)) === 'redo') {
+      const save = redoChoice(runner.state);
+      writeSave(storage, save);
+      this.loadPlanet(save.planet); // 함대 착륙지나 다른 행성에 있을 수 있다
+      this.startStory(save);
       return;
     }
     this.screen = 'planet';
@@ -304,7 +328,7 @@ export class Game {
       // 다음 아크의 무대에 이미 있으면 바로 시작(보통은 도착할 때 시작된다)
       if (next?.planet === pid && !this.dialogue.active && !this.pendingEnd) this.apply(runner.arrive(pid));
       const name = next ? getPlanet(next.planet)?.name ?? MAP_ENTRIES.find((e) => e.id === next.planet)?.name : null;
-      this.hud.setObjective(name ? `새 사건: ${name} — 지도(M)에서 ${toward(name)} 이동` : NO_STORY_TEXT);
+      this.hud.setObjective(name ? `새 사건: ${name} — 지도(M)에서 ${toward(name)} 이동` : endingOf(runner.state.flags) ? STORY_DONE_TEXT : NO_STORY_TEXT);
       this.hud.setTarget(null);
       return;
     }
@@ -541,7 +565,7 @@ export class Game {
     const toggleMap = input.consumeMapToggle();
     const closeMap = input.consumeMapClose();
 
-    // 제목·1장 끝 화면: 입력 없이 배경만 그린다
+    // 제목·1장 끝·엔딩 화면: 입력 없이 배경만 그린다
     if (this.screen === 'title') {
       this.cam.update(this.focus, dt);
       this.planet.update(now, this.camera, this.focus);
@@ -563,7 +587,7 @@ export class Game {
       return;
     }
     if (this.pendingEnd && !this.pendingWarp) {
-      void this.chapterEnd();
+      void (this.pendingEnd === 'ending' ? this.showEnding() : this.chapterEnd());
       this.renderer.render();
       return;
     }

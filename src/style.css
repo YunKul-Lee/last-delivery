@@ -220,6 +220,14 @@ body.screen-open #dialogue, body.screen-open #hud, body.screen-open #touch-ui { 
 .scr-clues li { padding: 8px 12px; margin-bottom: 8px; border-left: 2px solid var(--warn); background: var(--panel); }
 .scr-clues b { display: block; color: #fff; font-size: 15px; }
 .scr-clues span { font-size: 13px; color: var(--hud-dim); }
+#screen.ending { place-items: safe center; overflow-y: auto; touch-action: pan-y; background: radial-gradient(ellipse at center, rgba(4, 10, 18, 0.78), rgba(2, 5, 10, 0.95)); }
+.ending .scr-panel h1 { font-size: clamp(28px, 7vw, 44px); margin-bottom: 14px; }
+.scr-story { margin-bottom: 20px; }
+.scr-story p { margin: 0 0 6px; font-size: 16px; line-height: 1.6; color: #fff; }
+.scr-recap li { display: flex; gap: 12px; align-items: baseline; padding: 5px 12px; margin-bottom: 4px; }
+.scr-recap b { flex: 0 0 8.5em; font-size: 13px; }
+.scr-recap span { color: var(--hud); }
+.scr-credit { margin-top: 18px; font-size: 13px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .scr-teaser { margin: 0 0 22px; font-size: 14px; color: var(--warn); }
 @media (max-width: 640px) {
   #objective { margin-top: 62px; max-width: calc(100vw - 200px); }
