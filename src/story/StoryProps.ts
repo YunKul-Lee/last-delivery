@@ -7,6 +7,8 @@ import { world } from '../world/world';
 import type { PointDef, PropKind } from './types';
 
 const BEACON_HEIGHT = 60;
+/** 아이는 같은 우주복 모델을 줄여 쓴다. */
+const CHILD_SCALE = 0.7;
 
 type Look = NonNullable<PointDef['look']>;
 /** npc 모습별 색 바꿈(기본 우주복 모델 하나를 다른 색으로). */
@@ -17,6 +19,8 @@ export const LOOKS: Record<Look, Partial<Record<MaterialId, MaterialId>>> = {
   broker: { armorWhite: 'armorBroker', suitAccent: 'suitBrokerAccent' },
   salvager: { armorWhite: 'armorSalvager', suitAccent: 'suitSalvagerAccent' },
   rhea: { armorWhite: 'armorRhea', suitAccent: 'suitRheaAccent' },
+  child: { armorWhite: 'armorChild', suitAccent: 'suitChildAccent' },
+  captain: { armorWhite: 'armorCaptain', suitAccent: 'suitCaptainAccent' },
   archaeologist: { armorWhite: 'armorArchaeologist', suitAccent: 'suitArchaeologistAccent' },
 };
 
@@ -121,6 +125,7 @@ export class StoryProps {
     if (!n) {
       n = new Player();
       recolor(n.group, LOOKS[look]);
+      if (look === 'child') n.group.scale.setScalar(CHILD_SCALE);
       this.npcs.set(look, n);
     }
     return n;

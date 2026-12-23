@@ -127,7 +127,7 @@ test.each(['deliver', 'expose', 'deal'])('play-through choosing %s keeps earlier
   expect(STORY.clues.find((c) => c.id === 'echo-coords')).toMatchObject({ name: '에코 최종 좌표', planet: 'belt' });
   expect(flags).toEqual(expect.arrayContaining(['done:belt', 'done:arc:belt']));
   expect(r.arc).toBeNull();
-  expect(r.nextArc()).toBeNull();
+  expect(r.nextArc()?.id).toBe('echo');
 });
 
 test('haro line differs per choice', () => {

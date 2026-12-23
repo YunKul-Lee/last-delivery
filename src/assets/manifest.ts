@@ -150,6 +150,12 @@ export const MATERIALS = {
   alarmRed: { color: 0x200404, roughness: 0.4, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 3 },
   lampGlow: { color: 0x202018, roughness: 0.4, metalness: 0, emissive: 0xfff0c0, emissiveIntensity: 4 },
 
+  // ── echo (에코) ───────────────────────────
+  armorChild: { color: 0xe8d8b0, roughness: 0.6, metalness: 0.05, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitChildAccent: { color: 0xe07a8a, roughness: 0.55, metalness: 0.1 },
+  armorCaptain: { color: 0x2c3444, roughness: 0.4, metalness: 0.35, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
+  suitCaptainAccent: { color: 0xe8842a, roughness: 0.45, metalness: 0.3 },
+
   // ── combat ───────────────────────────────
   droneHull: { color: 0x2a2d33, roughness: 0.45, metalness: 0.8, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
   droneEye: { color: 0x000000, roughness: 0.3, metalness: 0, emissive: 0xff2a1a, emissiveIntensity: 4 },
