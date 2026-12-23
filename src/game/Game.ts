@@ -21,6 +21,7 @@ import { CHAPTER1_V1_STEP_IDS } from '../story/chapter1';
 import { revealState, shownPoints } from '../story/points';
 import { ENDINGS, endingOf, fleetShown, recap, redoChoice } from '../story/ending';
 import { STORY } from '../story/story';
+import { travelTo } from '../story/travel';
 import { PAD_LAND_RADIUS, ScenarioRunner } from '../story/runner';
 import { clearSave, loadSave, writeSave, type KV } from '../story/save';
 import { LOOKS, StoryProps } from '../story/StoryProps';
@@ -338,22 +339,22 @@ export class Game {
       this.hud.setTarget(null);
       return;
     }
-    if (!text || !target) {
+    const away = travelTo(runner.step, target, pid);
+    if (text && away) {
+      this.hud.setObjective(`${text} — 지도(M)에서 ${toward(getPlanet(away)?.name ?? away)} 이동`);
+      this.hud.setTarget(null);
+      return;
+    }
+    if (!text || !here) {
       this.hud.setObjective(text);
       this.hud.setTarget(null);
       return;
     }
-    if (here) {
-      const dx = here.x - this.focus.x;
-      const dz = here.z - this.focus.z;
-      const grounded = !!convoy && (this.mode === 'foot' || this.ship.state === 'landed');
-      this.hud.setObjective(grounded ? `${text} — 이륙하세요` : text, hidden ? undefined : hereDist);
-      this.hud.setTarget(-THREE.MathUtils.radToDeg(Math.atan2(dx, dz)), hidden);
-    } else {
-      const name = getPlanet(target.planet)?.name ?? target.planet;
-      this.hud.setObjective(`${text} — 지도(M)에서 ${toward(name)} 이동`);
-      this.hud.setTarget(null);
-    }
+    const dx = here.x - this.focus.x;
+    const dz = here.z - this.focus.z;
+    const grounded = !!convoy && (this.mode === 'foot' || this.ship.state === 'landed');
+    this.hud.setObjective(grounded ? `${text} — 이륙하세요` : text, hidden ? undefined : hereDist);
+    this.hud.setTarget(-THREE.MathUtils.radToDeg(Math.atan2(dx, dz)), hidden);
   }
 
   /** 도보 중 시나리오 지점: 들어갈 때 reached, F로 진행되는 지점이면 안내를 돌려준다. */
