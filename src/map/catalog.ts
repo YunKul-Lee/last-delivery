@@ -11,6 +11,7 @@ export interface MapEntry {
   size: number;
   color: number;
   ring?: boolean;
+  /** 갈 수 있게 될 때까지 이름 없이 '신호 없음'으로 보인다. */
   hidden?: boolean;
 }
 
@@ -29,7 +30,7 @@ export const MAP_ENTRIES: MapEntry[] = [
 export type EntryStatus = 'current' | 'open' | 'uncharted' | 'nosignal';
 
 export function entryStatus(e: MapEntry, builtIds: ReadonlySet<string>, currentId: string): EntryStatus {
-  if (e.hidden) return 'nosignal';
+  if (e.hidden && !builtIds.has(e.id)) return 'nosignal';
   if (e.id === currentId) return 'current';
   return builtIds.has(e.id) ? 'open' : 'uncharted';
 }

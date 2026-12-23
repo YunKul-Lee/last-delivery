@@ -22,7 +22,13 @@ test('status priorities', () => {
   const get = (id: string) => MAP_ENTRIES.find((e) => e.id === id)!;
   expect(entryStatus(get('vela3'), built, 'vela3')).toBe('current');
   expect(entryStatus(get('volcano'), built, 'vela3')).toBe('uncharted');
-  expect(entryStatus(get('echo'), new Set(['echo']), 'echo')).toBe('nosignal');
+});
+
+test('echo is nosignal until available', () => {
+  const echo = MAP_ENTRIES.find((e) => e.id === 'echo')!;
+  expect(entryStatus(echo, new Set(['vela3']), 'vela3')).toBe('nosignal');
+  expect(entryStatus(echo, new Set(['vela3', 'echo']), 'vela3')).toBe('open');
+  expect(entryStatus(echo, new Set(['echo']), 'echo')).toBe('current');
 });
 
 test('names match the spec', () => {

@@ -4,6 +4,7 @@ import { distanceAU, entryStatus, MAP_ENTRIES, orbitPosition, type EntryStatus, 
 interface Body {
   entry: MapEntry;
   mesh: THREE.Mesh;
+  orbit: THREE.LineLoop;
   label: HTMLDivElement;
   status: EntryStatus;
 }
@@ -69,6 +70,10 @@ export class StarMap {
     for (const b of this.bodies.values()) {
       b.status = entryStatus(b.entry, builtIds, currentId);
       b.label.className = `map-label ${b.status}`;
+      // 숨은 행성은 갈 수 있게 될 때까지 흐리게
+      const dim = b.status === 'nosignal';
+      (b.mesh.material as THREE.Material).opacity = dim ? 0.25 : 1;
+      (b.orbit.material as THREE.Material).opacity = dim ? 0.15 : 0.55;
       const fresh = b.status !== 'nosignal' && this.info(b.entry.id).newEvent;
       const status = STATUS_TEXT[b.status];
       const small = [status, fresh ? '<b class="new-event">새 사건</b>' : ''].filter(Boolean).join(' · ');
@@ -202,14 +207,12 @@ export class StarMap {
       }
       const orbit = new THREE.LineLoop(
         new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: 0x2f5878, transparent: true, opacity: e.hidden ? 0.15 : 0.55 }),
+        new THREE.LineBasicMaterial({ color: 0x2f5878, transparent: true, opacity: 0.55 }),
       );
       this.scene.add(orbit);
 
       // 행성
-      const mat = e.hidden
-        ? new THREE.MeshBasicMaterial({ color: e.color, transparent: true, opacity: 0.25 })
-        : new THREE.MeshStandardMaterial({ color: e.color, roughness: 0.85, metalness: 0 });
+      const mat = new THREE.MeshStandardMaterial({ color: e.color, roughness: 0.85, metalness: 0, transparent: !!e.hidden });
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(e.size, 32, 16), mat);
       mesh.userData.id = e.id;
       if (e.ring) {
@@ -227,7 +230,7 @@ export class StarMap {
       label.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       label.addEventListener('click', () => this.select(e.id));
       this.labels.appendChild(label);
-      this.bodies.set(e.id, { entry: e, mesh, label, status: 'uncharted' });
+      this.bodies.set(e.id, { entry: e, mesh, orbit, label, status: 'uncharted' });
     }
 
     // 선택 표시 고리(항상 카메라를 향함)
