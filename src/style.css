@@ -145,6 +145,7 @@ body.map-open #hud, body.map-open #touch-ui, body.warping #hud, body.warping #to
 #map-name { font-size: 18px; font-weight: 700; color: #fff; }
 #map-event { font-size: 13px; color: var(--warn); }
 #map-meta { font-size: 12px; color: var(--hud-dim); display: flex; gap: 12px; }
+#map-clue:empty { display: none; }
 #map-msg { font-size: 13px; color: #ff9a7a; min-height: 0; }
 #map-msg:empty { display: none; }
 #map-warp {

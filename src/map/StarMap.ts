@@ -105,7 +105,7 @@ export class StarMap {
       this.wantDist = THREE.MathUtils.clamp(b.entry.size * 18, 140, 300);
       el('map-name').textContent = b.entry.name;
       el('map-event').textContent = `사건: ${b.entry.event}`;
-      el('map-clue').textContent = `단서: ${this.info(b.entry.id).clue ?? '미획득'}`;
+      el('map-clue').textContent = this.info(b.entry.id).clue ?? '';
       const cur = this.bodies.get(this.currentId);
       el('map-dist').textContent = b.status === 'current' || !cur ? '현재 위치' : `거리 ${distanceAU(cur.entry, b.entry, this.t).toFixed(1)} AU`;
       this.warpBtn.hidden = false;

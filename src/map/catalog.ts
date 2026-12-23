@@ -47,3 +47,8 @@ export function distanceAU(a: MapEntry, b: MapEntry, t: number): number {
   const q = orbitPosition(b, t);
   return Math.round(Math.hypot(p.x - q.x, p.z - q.z) * 0.02 * 10) / 10;
 }
+
+/** 지도 카드의 단서 줄. 단서가 없는 행성(에코)이면 빈 줄. */
+export function clueLine(clues: readonly { planet: string }[], planet: string, found?: string): string {
+  return clues.some((c) => c.planet === planet) ? `단서: ${found ?? '미획득'}` : '';
+}

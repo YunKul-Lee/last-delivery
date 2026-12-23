@@ -22,7 +22,7 @@ export function echoExtras({ group, terrain }: ExtrasContext): ExtrasHandle {
     parts.forEach((p) => p.dispose());
     return g;
   };
-  const box = (w: number, h: number, d: number, at: V3, ry = 0) => new THREE.BoxGeometry(w, h, d).translate(...at).rotateY(ry);
+  const box = (w: number, h: number, d: number, at: V3) => new THREE.BoxGeometry(w, h, d).translate(...at);
   const add = (geo: THREE.BufferGeometry, mat: MaterialId, shadow = true) => {
     const o = new THREE.Mesh(geo, getMaterial(mat));
     o.castShadow = o.receiveShadow = shadow;

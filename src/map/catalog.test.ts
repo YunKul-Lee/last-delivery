@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { PLANETS } from '../world/planets';
-import { distanceAU, entryStatus, MAP_ENTRIES } from './catalog';
+import { STORY } from '../story/story';
+import { clueLine, distanceAU, entryStatus, MAP_ENTRIES } from './catalog';
 
 test('9 entries, one hidden echo, unique ids', () => {
   expect(MAP_ENTRIES).toHaveLength(9);
@@ -39,4 +40,10 @@ test('distanceAU is symmetric and positive', () => {
   const [a, b] = MAP_ENTRIES;
   expect(distanceAU(a, b, 5)).toBe(distanceAU(b, a, 5));
   expect(distanceAU(a, b, 5)).toBeGreaterThan(0);
+});
+
+test('clue line: found name, missing, or nothing where the story has no clue', () => {
+  expect(clueLine(STORY.clues, 'station', '현상금 수배서')).toBe('단서: 현상금 수배서');
+  expect(clueLine(STORY.clues, 'station')).toBe('단서: 미획득');
+  expect(clueLine(STORY.clues, 'echo')).toBe('');
 });

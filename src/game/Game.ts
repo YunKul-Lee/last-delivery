@@ -13,7 +13,7 @@ import { Convoy } from '../entities/Convoy';
 import { Player } from '../entities/Player';
 import { Ship } from '../entities/Ship';
 import { Input } from '../input/Input';
-import { entryStatus, MAP_ENTRIES } from '../map/catalog';
+import { clueLine, entryStatus, MAP_ENTRIES } from '../map/catalog';
 import { AutoOpen, warpDecision, type WarpContext } from '../map/rules';
 import { StarMap } from '../map/StarMap';
 import { WarpTunnel } from '../map/WarpTunnel';
@@ -290,6 +290,7 @@ export class Game {
     const ending = endingOf(flags);
     if (!ending) return;
     this.screen = 'title';
+    this.stageFleet(this.clock.elapsedTime); // 엔딩 화면 뒤로 비치는 하늘도 결말에 맞춘다
     this.input.releaseAll();
     const past = recap(flags).map((r) => ({ planet: MAP_ENTRIES.find((e) => e.id === r.planet)?.name ?? r.planet, text: r.text }));
     if ((await Screens.ending(ENDINGS[ending], past)) === 'redo') {
@@ -302,12 +303,18 @@ export class Game {
     this.screen = 'planet';
   }
 
+  /** 에코 하늘의 함대를 이야기에 맞춰 보이거나 숨긴다. */
+  private stageFleet(now: number) {
+    if (this.planet.def.id !== 'echo' || !this.runner) return;
+    this.planet.stage({ time: now, lampsOn: false, alarm: false, gateOpen: false, fleet: fleetShown(this.runner.state) });
+  }
+
   /** 매 프레임: 소품·빛기둥·목표 줄·나침반 표시를 진행 상태에 맞춘다. */
   private updateStory(dt: number, now: number) {
     const runner = this.runner;
     if (!runner) return;
     const pid = this.planet.def.id;
-    if (pid === 'echo') this.planet.stage({ time: now, lampsOn: false, alarm: false, gateOpen: false, fleet: fleetShown(runner.state) });
+    this.stageFleet(now);
     const active = runner.activePoints(pid);
     const onBase = this.mode === 'foot' && !!this.stealth && this.stealth.island !== this.homeIsland;
     const guide = runner.guide(pid, onBase);
@@ -435,7 +442,7 @@ export class Game {
     this.hud.setPrompt(null);
     this.renderer.setView(this.map.scene, this.map.camera); // 먼저: 카메라 비율을 맞춘 뒤 open이 시점 거리를 정한다
     this.map.open(this.planet.def.id, this.availableIds(), (id) => ({
-      clue: this.runner?.clueFor(id)?.name,
+      clue: clueLine(STORY.clues, id, this.runner?.clueFor(id)?.name),
       newEvent: this.runner?.hasNewEvent(id),
     }));
   }
