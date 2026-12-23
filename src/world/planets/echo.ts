@@ -1,3 +1,4 @@
+import { echoExtras } from '../extras/echo';
 import { ARRIVAL, HOUSES, MAST, PILLARS, ROCKS, ROOF } from './echoLayout';
 import type { PlanetDef } from './types';
 
@@ -13,12 +14,12 @@ export const echo: PlanetDef = {
   fog: { color: 0x262c3a, near: 140, far: 900 },
   light: {
     sunColor: 0xc8d6f0, sunIntensity: 1.5,
-    hemiSky: 0x7a88a8, hemiGround: 0x4a4640, hemiIntensity: 0.9,
+    hemiSky: 0x7a88a8, hemiGround: 0x4a4640, hemiIntensity: 1.1,
     envIntensity: 0.8, envFloor: 0x2a2c32,
   },
   terrain: { hillAmp: 0.7, hillFreq: 0.8, ridgeHeight: 24, flatRadius: 90, seed: 11 },
   groundPlate: { x: 0, z: 0, size: 2200, segments: 380 },
-  groundMaterial: 'groundBasalt',
+  groundMaterial: 'groundAsh',
   rockMaterial: 'rockBasalt',
   rockCount: 0,
   skyBodies: [{ dir: [0.6, 0.4, 0.6], radius: 90, color: 0x707c94, emissive: 0x0c1018 }],
@@ -33,4 +34,5 @@ export const echo: PlanetDef = {
   roofs: [ROOF],
   arrival: ARRIVAL,
   bounds: 980,
+  extras: echoExtras,
 };

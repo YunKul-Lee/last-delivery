@@ -39,13 +39,15 @@ export interface ExtrasContext {
   def: PlanetDef;
 }
 
-/** 이야기 진행에 따라 바뀌는 무대 상태(파편대: 탐조등·경보·다리). */
+/** 이야기 진행에 따라 바뀌는 무대 상태(파편대: 탐조등·경보·다리, 에코: 함대). */
 export interface StageState {
   /** 탐조등 시계(초). 판정(StealthRun)과 같은 값 */
   time: number;
   lampsOn: boolean;
   alarm: boolean;
   gateOpen: boolean;
+  /** 에코: 하늘에 헬리오스 함대가 떠 있는지 */
+  fleet?: boolean;
 }
 
 export interface ExtrasHandle {

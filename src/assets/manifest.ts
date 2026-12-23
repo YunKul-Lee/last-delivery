@@ -151,6 +151,11 @@ export const MATERIALS = {
   lampGlow: { color: 0x202018, roughness: 0.4, metalness: 0, emissive: 0xfff0c0, emissiveIntensity: 4 },
 
   // ── echo (에코) ───────────────────────────
+  groundAsh: { color: 0x74757c, roughness: 0.95, metalness: 0 },
+  houseWall: { color: 0x6a645c, roughness: 0.9, metalness: 0.05, procedural: { kind: 'panelsFine', repeat: [1, 1], normalScale: 0.6 } },
+  houseRoof: { color: 0x3a3c42, roughness: 0.8, metalness: 0.2 },
+  fleetHull: { color: 0x3c4454, roughness: 0.5, metalness: 0.5, emissive: 0x10141c, emissiveIntensity: 1 },
+  fleetGlow: { color: 0x000000, roughness: 0.4, metalness: 0, emissive: 0xffa24a, emissiveIntensity: 2.4 },
   armorChild: { color: 0xe8d8b0, roughness: 0.6, metalness: 0.05, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },
   suitChildAccent: { color: 0xe07a8a, roughness: 0.55, metalness: 0.1 },
   armorCaptain: { color: 0x2c3444, roughness: 0.4, metalness: 0.35, procedural: { kind: 'armor', repeat: [1, 1], normalScale: 0.5 } },

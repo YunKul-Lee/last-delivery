@@ -19,6 +19,7 @@ import { StarMap } from '../map/StarMap';
 import { WarpTunnel } from '../map/WarpTunnel';
 import { CHAPTER1_V1_STEP_IDS } from '../story/chapter1';
 import { revealState, shownPoints } from '../story/points';
+import { fleetShown } from '../story/ending';
 import { STORY } from '../story/story';
 import { PAD_LAND_RADIUS, ScenarioRunner } from '../story/runner';
 import { clearSave, loadSave, writeSave, type KV } from '../story/save';
@@ -281,6 +282,7 @@ export class Game {
     const runner = this.runner;
     if (!runner) return;
     const pid = this.planet.def.id;
+    if (pid === 'echo') this.planet.stage({ time: now, lampsOn: false, alarm: false, gateOpen: false, fleet: fleetShown(runner.state) });
     const active = runner.activePoints(pid);
     const onBase = this.mode === 'foot' && !!this.stealth && this.stealth.island !== this.homeIsland;
     const guide = runner.guide(pid, onBase);
