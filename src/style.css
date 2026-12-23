@@ -191,6 +191,10 @@ body.map-open #hud, body.map-open #touch-ui, body.warping #hud, body.warping #to
 body.touch #dlg-choices kbd { display: none; }
 body.map-open #dialogue { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px); }
 body.touch #dialogue { bottom: calc(max(28px, env(safe-area-inset-bottom)) + 222px); }
+/* 가로로 든 휴대폰: 선택지가 두 줄이면 위가 잘리므로 위쪽에 붙인다 */
+@media (max-height: 480px) {
+  body.touch #dialogue.has-choices { bottom: auto; top: max(8px, env(safe-area-inset-top)); }
+}
 body.screen-open #dialogue, body.screen-open #hud, body.screen-open #touch-ui { display: none; }
 
 #screen {
